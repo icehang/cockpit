@@ -2844,7 +2844,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       }
       d.symSel.innerHTML = sh;
       d.symSel.value = P.sym;
-      d.symSel.title = T('pane.symTitle', i + 1);
+      d.symSel.title = T('pane.symTitle', P.idx + 1);
     }
     if (d.tfSel) {
       var th = '';
@@ -2854,7 +2854,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       }
       d.tfSel.innerHTML = th;
       d.tfSel.value = P.tf;
-      d.tfSel.title = T('pane.tfTitle', i + 1);
+      d.tfSel.title = T('pane.tfTitle', P.idx + 1);
     }
   }
 
