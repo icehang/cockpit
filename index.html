@@ -4993,18 +4993,21 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (ctx.setLineDash) ctx.setLineDash([]);
     ctx.font = '9px -apple-system,BlinkMacSystemFont,"PingFang TC",system-ui,sans-serif';
     ctx.textBaseline = 'top';
-    ctx.textAlign = 'left'; ctx.fillStyle = '#F8FAFC';
-    ctx.fillText(T('heat.priceNow', fmtPrice(mp.price, ACTIVE)), padX, 2);
+    function lbl(txt, x, y, color) {
+      ctx.strokeStyle = '#0E131D'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+      ctx.strokeText(txt, x, y);
+      ctx.fillStyle = color; ctx.fillText(txt, x, y);
+    }
+    ctx.textAlign = 'left';
+    lbl(T('heat.priceNow', fmtPrice(mp.price, ACTIVE)), padX, 2, '#F8FAFC');
     ctx.textAlign = 'center';
     for (i = 0; i < mp.tiers.length; i++) {
       var t = mp.tiers[i];
       var row = i % 2;
       var xl = padX + (t.longPx - mp.lo) / (mp.hi - mp.lo) * cw;
       var xs = padX + (t.shortPx - mp.lo) / (mp.hi - mp.lo) * cw;
-      ctx.fillStyle = '#4ADE80';
-      ctx.fillText(t.lev + 'x', Math.max(12, Math.min(w - 12, xs)), 12 + row * 10);
-      ctx.fillStyle = '#FB923C';
-      ctx.fillText(t.lev + 'x', Math.max(12, Math.min(w - 12, xl)), h - 21 + row * 10);
+      lbl(t.lev + 'x', Math.max(14, Math.min(w - 14, xs)), 12 + row * 10, '#4ADE80');
+      lbl(t.lev + 'x', Math.max(14, Math.min(w - 14, xl)), h - 21 + row * 10, '#FB923C');
     }
   }
 
