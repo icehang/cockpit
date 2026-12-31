@@ -3682,6 +3682,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       if (seq !== S.loadSeq) return;
       S.ctVal = cfg.kind === 'swap' ? ((S.instInfo[inst] && S.instInfo[inst].ctVal) || CTVAL_DEFAULT[S.sym] || 1) : 1;
       S.ctCcy = cfg.kind === 'swap' ? ((S.instInfo[inst] && S.instInfo[inst].ctCcy) || S.sym) : S.sym;
+      if (S === ACTIVE && HEAT.sup && HEAT.hm && Math.abs((HEAT.hm.cv || 0) - S.ctVal) > 1e-12) heatFetch(true);
       return Promise.all([
         fetchBook(S, seq), fetchTradesRest(S, seq), fetchTickerRest(S, seq),
         cfg.kind === 'swap' ? fetchDerivs(S, seq) : Promise.resolve()
@@ -4751,7 +4752,8 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (HEAT.loading && !force) return;
     if (!force && HEAT.ts && (Date.now() - HEAT.ts) < HEAT_REFRESH_MS - 500) return;
     var seq = ++HEAT.seq, inst = HEAT.inst;
-    var cv = (S.ctVal && S.ctVal > 0) ? S.ctVal : (CTVAL_DEFAULT[S.sym] || 1);
+    var cfgS = symCfg(S);
+    var cv = (S.instInfo && S.instInfo[cfgS.inst] && S.instInfo[cfgS.inst].ctVal) || CTVAL_DEFAULT[S.sym] || S.ctVal || 1;
     HEAT.loading = true; HEAT.err = '';
     renderHeat();
     restJson(OKX + '/api/v5/market/books?instId=' + inst + '&sz=400', 9000).then(function (j) {
