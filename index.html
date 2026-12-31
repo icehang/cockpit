@@ -286,13 +286,27 @@ select.pane-sel option { background: #131925; color: #F1F5F9; }
   .chart-grid.dual .pane .canvas-box { height: clamp(360px, 52vh, 560px); }
 }
 
+/* ---------------- language switch (繁 / 简 / EN) ---------------- */
+.lang-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: rgba(148,163,184,0.14); }
+.lang-btn {
+  min-height: 32px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 8px;
+  background: transparent; color: #CBD5E1; font: inherit; font-size: 13px; font-weight: 800;
+  letter-spacing: .02em; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.lang-btn:hover { background: rgba(56,189,248,0.14); color: #E2E8F0; }
+.lang-btn:active { transform: scale(.97); }
+.lang-btn.active { background: var(--blue); color: #082F49; box-shadow: 0 0 0 1px rgba(56,189,248,0.45); }
+@media (max-width: 720px) {
+  .lang-btn { min-height: 36px; min-width: 48px; font-size: 14px; }
+}
+
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="topbar">
     <div class="brand">
-      <h1>⚡ 即時看盤台 <span class="brand-sub">電腦本地單檔 · 直連 OKX 公開 REST + WebSocket · 預載快照＋多源備援（Binance／Bybit）· 免後端免金鑰</span></h1>
+      <h1 id="brand-title">⚡ 即時看盤台 <span class="brand-sub" id="brand-sub">電腦本地單檔 · 直連 OKX 公開 REST + WebSocket · 預載快照＋多源備援（Binance／Bybit）· 免後端免金鑰</span></h1>
       <div class="sub" id="src-line">資料源：預載快照＋ OKX → Binance → Bybit 公開 REST（免金鑰）· 等待連線…</div>
     </div>
     <div class="quote" id="quote-box">
@@ -303,7 +317,12 @@ select.pane-sel option { background: #131925; color: #F1F5F9; }
       <span class="q-24h" id="q-24h"></span>
     </div>
     <div class="top-right">
-      <div class="clock-line"><span>台北 <b id="clock-tpe">--:--:--</b></span><span>UTC <b id="clock-utc">--:--:--</b></span></div>
+      <div class="lang-switch" id="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn active" id="btn-lang-tw" data-lang="zh-TW" title="繁體中文" aria-pressed="true">繁</button>
+        <button type="button" class="lang-btn" id="btn-lang-cn" data-lang="zh-CN" title="简体中文" aria-pressed="false">简</button>
+        <button type="button" class="lang-btn" id="btn-lang-en" data-lang="en" title="English" aria-pressed="false">EN</button>
+      </div>
+      <div class="clock-line"><span><span id="lbl-tpe">台北</span> <b id="clock-tpe">--:--:--</b></span><span><span id="lbl-utc">UTC</span> <b id="clock-utc">--:--:--</b></span></div>
       <button type="button" class="chip" id="btn-retry" title="重新連線行情源（OKX → Binance → Bybit REST 與 OKX WebSocket）">↻ 手動重連</button>
     </div>
   </header>
@@ -313,7 +332,7 @@ select.pane-sel option { background: #131925; color: #F1F5F9; }
   <div class="desk-grid" id="desk-grid">
     <aside class="col-left" id="col-astro" aria-label="天象看盤">
       <div class="side-card">
-        <div class="side-title"><h2>天象看盤</h2><span class="side-tag" id="astro-tag">—</span></div>
+        <div class="side-title"><h2 id="astro-title">天象看盤</h2><span class="side-tag" id="astro-tag">—</span></div>
         <div id="astro-body"><div class="side-sub">星曆載入中…</div></div>
       </div>
     </aside>
@@ -323,7 +342,7 @@ select.pane-sel option { background: #131925; color: #F1F5F9; }
         <div class="toolbar">
           <div class="btn-group" id="sym-btns"></div>
           <div class="btn-group layout-group" id="layout-btns" role="group" aria-label="圖表窗口切換">
-            <span class="layout-label">圖表窗口</span>
+            <span class="layout-label" id="layout-label">圖表窗口</span>
             <button type="button" class="chip layout-btn active" id="btn-single" title="單圖：1 個圖表窗口（全寬）">單圖</button>
             <button type="button" class="chip layout-btn" id="btn-dual" title="雙圖：2 個並排獨立圖表窗口（各自品種／週期；點哪一格，上方工具列與右欄就跟哪一格）">雙圖</button>
           </div>
@@ -336,9 +355,9 @@ select.pane-sel option { background: #131925; color: #F1F5F9; }
             <button type="button" class="chip notify" id="btn-notify" title="開啟後：強偏買賣（|分數|≥4）／結論翻轉／新確認諧波・纏論 1B–3S 訊號 → 系統桌面通知＋提示音＋標題閃爍">🔔 桌面通知：關</button>
             <button type="button" class="chip snd active" id="btn-sound" title="提示音開關（Web Audio 柔和 ding；file:// 下沒有系統彈窗時仍聽得到）">🔊 音效提示：開</button>
             <select class="ctrl" id="notify-cd" title="同一類提醒的冷卻時間（避免洗版）">
-              <option value="30">冷卻 30 秒</option>
-              <option value="60" selected>冷卻 60 秒</option>
-              <option value="300">冷卻 5 分鐘</option>
+              <option value="30" id="opt-cd-30">冷卻 30 秒</option>
+              <option value="60" id="opt-cd-60" selected>冷卻 60 秒</option>
+              <option value="300" id="opt-cd-300">冷卻 5 分鐘</option>
             </select>
           </div>
           <div class="btn-group">
@@ -399,16 +418,16 @@ select.pane-sel option { background: #131925; color: #F1F5F9; }
 
       <div class="card" id="mom-card">
         <div class="mom-head">
-          <h2>EMA 與 K 線動能即時解讀</h2>
+          <h2 id="mom-title">EMA 與 K 線動能即時解讀</h2>
           <span class="mom-tag" id="mom-tag"></span>
         </div>
         <div class="mom-grid">
-          <div class="mom-item"><div class="mom-k">① EMA 排列與零軸定位</div><div class="mom-v" id="mom-ema"></div></div>
-          <div class="mom-item"><div class="mom-k">② 歸零軸判定（|DIF|/close ≤ 0.25%）</div><div class="mom-v" id="mom-zero"></div></div>
-          <div class="mom-item"><div class="mom-k">③ MACD 動能狀態</div><div class="mom-v" id="mom-macd"></div></div>
-          <div class="mom-item"><div class="mom-k">④ 近期背離／背馳摘要</div><div class="mom-v" id="mom-div"></div></div>
+          <div class="mom-item"><div class="mom-k" id="mom-k1">① EMA 排列與零軸定位</div><div class="mom-v" id="mom-ema"></div></div>
+          <div class="mom-item"><div class="mom-k" id="mom-k2">② 歸零軸判定（|DIF|/close ≤ 0.25%）</div><div class="mom-v" id="mom-zero"></div></div>
+          <div class="mom-item"><div class="mom-k" id="mom-k3">③ MACD 動能狀態</div><div class="mom-v" id="mom-macd"></div></div>
+          <div class="mom-item"><div class="mom-k" id="mom-k4">④ 近期背離／背馳摘要</div><div class="mom-v" id="mom-div"></div></div>
         </div>
-        <div class="mom-foot">EMA6/13/24/52 由 MACD(12,26) 各 ÷2／×2 而來（級別定位尺；<b>EMA52 粗藍線＝本級別零軸、EMA24＝次級別零軸</b>）。實測提醒：<b>≥3 根空心柱</b>（老師版高位空）1H 零前視回測偏向動能延續而非反轉，僅作觀察窗、不單獨當反轉訊號。</div>
+        <div class="mom-foot" id="mom-foot">EMA6/13/24/52 由 MACD(12,26) 各 ÷2／×2 而來（級別定位尺；<b>EMA52 粗藍線＝本級別零軸、EMA24＝次級別零軸</b>）。實測提醒：<b>≥3 根空心柱</b>（老師版高位空）1H 零前視回測偏向動能延續而非反轉，僅作觀察窗、不單獨當反轉訊號。</div>
       </div>
 
       <div class="card">
@@ -422,7 +441,7 @@ select.pane-sel option { background: #131925; color: #F1F5F9; }
 
     <aside class="col-right" id="col-of" aria-label="即時訂單流">
       <div class="side-card">
-        <div class="side-title"><h2>即時訂單流</h2><span class="side-tag" id="of-tag">—</span></div>
+        <div class="side-title"><h2 id="of-title">即時訂單流</h2><span class="side-tag" id="of-tag">—</span></div>
         <div id="of-body"><div class="side-sub">即時訂單流載入中…</div></div>
       </div>
     </aside>
@@ -1509,11 +1528,22 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     return out;
   }
 
+  // v2 hidden expansion (2026-12-31): the hidden family gets its own lower warm-up so 100–300-bar charts
+  // (embedded 200-bar snapshot / live 300-bar windows) actually show it; other families keep MOM_WARMUP=300.
+  var HIDDEN_WARMUP = 60;      // bars needed before hidden / hidden_kiss may fire
+  var HIDDEN_CD = 12;          // hidden family cooldown (was 24)
+  var HIDDEN_WEAK_MULT = 0.25; // was 0.15 × refVal
+  var HIDDEN_BAR_MULT = 0.2;   // new-extreme bar whose own histogram stays ≤50% of the leg reference peak (柱體未明顯釋放)
+  // classroom "kiss without cross" (黃白線交而不叉) thresholds
+  var KISS_SHRINK = 0.35;      // spread must narrow to ≤35% of the recent peak spread in the same zero side
+  var KISS_NEAR = 0.18;        // and be ≤18% of |DIF| (truly close: 黃白線貼近)
+  var KISS_OVERSHOOT = 0.001;  // price may overshoot the prior swing high/low by at most 0.1% (微微反抽 ≠ 明顯突破)
+
   // Mirror of test_momentum.detect_events() C (背離) families only.
   function momDetectDivergence(high, low, close, ind, cooldown) {
     cooldown = cooldown || 48;
     var n = close.length;
-    var dif = ind.dif, hist = ind.hist, legDir = ind.legDir, crossBar = ind.crossBar, legId = ind.legId;
+    var dif = ind.dif, dea = ind.dea, hist = ind.hist, legDir = ind.legDir, crossBar = ind.crossBar, legId = ind.legId;
     var fam = {};
     var exclHi = new Float64Array(n), exclLo = new Float64Array(n);
     var i;
@@ -1536,16 +1566,53 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var rollmax12 = slidingMax(ldH, 12);
     ind.rollmax12LdH = rollmax12;
 
+    // Classroom hidden kiss: DIF (white) and DEA (yellow) come close on the same side of the zero axis,
+    // do NOT cross (交而不叉), then widen apart again; price fails to make a clear new extreme.
+    // t = kiss trough bar; the decision is taken at i = t + 2 (two closed bars of re-widening) → zero look-ahead.
+    function detectKiss(t) {
+      if (t < 35 || t + 2 >= n) return null;
+      var sp = dif[t] - dea[t];
+      var k, sv;
+      if (dif[t] > 0 && dea[t] > 0 && sp > 0) {
+        var sp1 = dif[t - 1] - dea[t - 1], sp2 = dif[t + 1] - dea[t + 1], sp3 = dif[t + 2] - dea[t + 2];
+        if (!(sp <= sp1 && sp < sp2 && sp3 > sp2)) return null;
+        var pk = 0;
+        for (k = Math.max(0, t - 30); k < t; k++) { if (dif[k] > 0 && dea[k] > 0) { sv = dif[k] - dea[k]; if (sv > pk) pk = sv; } }
+        if (!(pk > 0) || sp > KISS_SHRINK * pk || sp > KISS_NEAR * Math.abs(dif[t])) return null;
+        var pHi = -Infinity, prevHi = -Infinity;
+        for (k = Math.max(0, t - 4); k <= Math.min(n - 1, t + 2); k++) if (high[k] > pHi) pHi = high[k];
+        for (k = Math.max(0, t - 34); k < t - 4; k++) if (high[k] > prevHi) prevHi = high[k];
+        if (!(prevHi > 0) || pHi > prevHi * (1 + KISS_OVERSHOOT)) return null;
+        return { i: t + 2, dir: -1, typ: 'hidden_kiss', peak_bar: t, ref_bar: t, leg_id: legId[t + 2] };
+      }
+      if (dif[t] < 0 && dea[t] < 0 && sp < 0) {
+        var ns1 = dif[t - 1] - dea[t - 1], ns2 = dif[t + 1] - dea[t + 1], ns3 = dif[t + 2] - dea[t + 2];
+        if (!(sp >= ns1 && sp > ns2 && ns3 < ns2)) return null;
+        var pk2 = 0;
+        for (k = Math.max(0, t - 30); k < t; k++) { if (dif[k] < 0 && dea[k] < 0) { sv = -(dif[k] - dea[k]); if (sv > pk2) pk2 = sv; } }
+        if (!(pk2 > 0) || -sp > KISS_SHRINK * pk2 || -sp > KISS_NEAR * Math.abs(dif[t])) return null;
+        var pLo = Infinity, prevLo = Infinity;
+        for (k = Math.max(0, t - 4); k <= Math.min(n - 1, t + 2); k++) if (low[k] < pLo) pLo = low[k];
+        for (k = Math.max(0, t - 34); k < t - 4; k++) if (low[k] < prevLo) prevLo = low[k];
+        if (!isFinite(prevLo) || pLo < prevLo * (1 - KISS_OVERSHOOT)) return null;
+        return { i: t + 2, dir: 1, typ: 'hidden_kiss', peak_bar: t, ref_bar: t, leg_id: legId[t + 2] };
+      }
+      return null;
+    }
+
     var divEv = [];
     for (var k2 = 0; k2 < cb.length; k2++) {
       var c = cb[k2], ld = legDir[c], s = c + 1;
       var e = k2 + 1 < cb.length ? cb[k2 + 1] - 1 : n - 1;
       if (s > e) continue;
       var refVal = 0, refPb = -1, refPrice = NaN, refDif = 0, oppSinceRef = false;
-      var excVal = 0, excBar = -1, phase = 'up', hiddenLast = -1000000000;
+      var excVal = 0, excBar = -1, phase = 'up', hiddenLast = -1000000000, kissLast = -1000000000;
+      var preVal = 0, prePb = -1;   // hidden-only reference peak while i < MOM_WARMUP (other families stay gated at 300)
       for (i = Math.max(s, 1); i <= e; i++) {
-        if (i < MOM_WARMUP) continue;
         var h = hist[i], sh = sgn(h);
+        if (i < MOM_WARMUP) {
+          if (sh === ld) { var paH = Math.abs(h); if (paH >= preVal) { preVal = paH; prePb = i; } }
+        } else {
         if (sh !== ld) {
           if (refPb >= 0) oppSinceRef = true;
           excVal = 0; excBar = -1; phase = 'up';
@@ -1578,25 +1645,37 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
             excVal = Math.abs(h); excBar = i; phase = 'up';
           }
         }
-        // hidden divergence
-        if (refPb >= 0 && refVal > 0 && i - hiddenLast >= 24) {
-          var newExt = ld > 0 ? (high[i] > exclHi[i]) : (low[i] < exclLo[i]);
-          var sameDirWeak = (sh !== ld) && (rollmax12[i] <= 0.15 * refVal);
-          if (newExt && sameDirWeak && (i - refPb) >= 3) {
-            divEv.push({ i: i, dir: -ld, typ: 'hidden', peak_bar: i, ref_bar: refPb, leg_id: legId[i] });
-            hiddenLast = i;
+        }
+        // hidden divergence (v2: own warm-up 60, own peak reference before MOM_WARMUP, weak mult 0.25, cooldown 12)
+        if (i >= HIDDEN_WARMUP) {
+          var hRefVal = i < MOM_WARMUP ? preVal : refVal;
+          var hRefPb = i < MOM_WARMUP ? prePb : refPb;
+          if (hRefPb >= 0 && hRefVal > 0 && i - hiddenLast >= HIDDEN_CD) {
+            var newExt = ld > 0 ? (high[i] > exclHi[i]) : (low[i] < exclLo[i]);
+            var sameDirWeak = (sh !== ld) && (rollmax12[i] <= HIDDEN_WEAK_MULT * hRefVal);
+            var barNotReleased = (sh === ld) && (Math.abs(h) <= HIDDEN_BAR_MULT * hRefVal);
+            if (newExt && (sameDirWeak || barNotReleased) && (i - hRefPb) >= 3) {
+              divEv.push({ i: i, dir: -ld, typ: 'hidden', peak_bar: i, ref_bar: hRefPb, leg_id: legId[i] });
+              hiddenLast = i;
+            }
+          }
+          // classroom hidden kiss, confirmed 2 bars after the kiss trough (i = t + 2)
+          var kt = i - 2;
+          if (i - kissLast >= HIDDEN_CD) {
+            var kev = detectKiss(kt);
+            if (kev) { divEv.push(kev); kissLast = i; }
           }
         }
       }
     }
-    var types = ['div_cont', 'div_sep', 'momentum_weak', 'dif_weak', 'hidden'];
+    var types = ['div_cont', 'div_sep', 'momentum_weak', 'dif_weak', 'hidden', 'hidden_kiss'];
     for (var t = 0; t < types.length; t++) {
       var typ = types[t];
       for (var di = 0; di < 2; di++) {
         var dirn = di === 0 ? 1 : -1;
         var lst = [];
         for (var q = 0; q < divEv.length; q++) if (divEv[q].typ === typ && divEv[q].dir === dirn) lst.push(divEv[q]);
-        lst = cooldownEvents(lst, typ === 'hidden' ? 24 : cooldown);
+        lst = cooldownEvents(lst, (typ === 'hidden' || typ === 'hidden_kiss') ? HIDDEN_CD : cooldown);
         if (lst.length) fam['C:' + typ + ':' + (dirn > 0 ? 'L' : 'S')] = lst;
       }
     }
@@ -1604,14 +1683,14 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   }
   E.momDetectDivergence = momDetectDivergence;
 
-  var MDIV_LABEL = { div_cont: '連跳', div_sep: '分跳', momentum_weak: '不足', dif_weak: '線背', hidden: '隱形' };
+  var MDIV_LABEL = { div_cont: '連跳', div_sep: '分跳', momentum_weak: '不足', dif_weak: '線背', hidden: '隱形', hidden_kiss: '隱叉' };
 
   // Mirror of build_data.build_dataset() mdiv block.
   function buildMdiv(high, low, close) {
     var ind = momPrepare(close, high, low);
     var fam = momDetectDivergence(high, low, close, ind);
     var merged = {}, keys = [];
-    var types = ['div_cont', 'div_sep', 'momentum_weak', 'dif_weak', 'hidden'];
+    var types = ['div_cont', 'div_sep', 'momentum_weak', 'dif_weak', 'hidden', 'hidden_kiss'];
     for (var t = 0; t < types.length; t++) {
       var typ = types[t], lab = MDIV_LABEL[typ];
       for (var si = 0; si < 2; si++) {
@@ -1914,6 +1993,199 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   var DOC_TITLE = '⚡ 即時看盤台 · 本地 WebSocket 版（OKX 公開行情）';
   function $(id) { return document.getElementById(id); }
 
+  // ============================================================ i18n (zh-TW / zh-CN / en)
+  // 翻譯只在渲染/UI 層做；engine.js 的計算與回測數字完全不動。
+  var LANG_KEY = 'cockpit_lang';
+  var LANGS = ['zh-TW', 'zh-CN', 'en'];
+  var LANG_META = { 'zh-TW': { htmlLang: 'zh-Hant', btn: '繁' }, 'zh-CN': { htmlLang: 'zh-Hans', btn: '简' }, 'en': { htmlLang: 'en', btn: 'EN' } };
+  var DICT = {
+    'zh-TW': {"doc.title":"⚡ 即時看盤台 · 本地 WebSocket 版（OKX 公開行情）","brand.title":"⚡ 即時看盤台","brand.sub":"電腦本地單檔 · 直連 OKX 公開 REST + WebSocket · 預載快照＋多源備援（Binance／Bybit）· 免後端免金鑰","tz":"台北","btn.retry":"↻ 手動重連","btn.retry.title":"重新連線行情源（OKX → Binance → Bybit REST 與 OKX WebSocket）","status.boot":"預載快照載入中… 開頁即顯示內嵌快照，背景連線 OKX → Binance → Bybit 公開行情","src.boot":"資料源：預載快照＋ OKX → Binance → Bybit 公開 REST（免金鑰）· 等待連線…","lbl.tpe":"台北","lbl.utc":"UTC","layout.label":"圖表窗口","btn.single":"單圖","btn.single.title":"單圖：1 個圖表窗口（全寬）","btn.dual":"雙圖","btn.dual.title":"雙圖：2 個並排獨立圖表窗口（各自品種／週期；點哪一格，上方工具列與右欄就跟哪一格）","btn.notify.off":"🔔 桌面通知：關","btn.notify.onSystem":"🔔 桌面通知：開（系統彈窗＋音效）","btn.notify.onFallback":"🔔 桌面通知：開（音效＋標題閃爍）","btn.notify.title":"開啟後：強偏買賣（|分數|≥4）／結論翻轉／新確認諧波・纏論 1B–3S 訊號 → 系統桌面通知＋提示音＋標題閃爍","btn.sound.on":"🔊 音效提示：開","btn.sound.off":"🔊 音效提示：關","btn.sound.title":"提示音開關（Web Audio 柔和 ding；file:// 下沒有系統彈窗時仍聽得到）","cd.title":"同一類提醒的冷卻時間（避免洗版）","cd.30":"冷卻 30 秒","cd.60":"冷卻 60 秒","cd.300":"冷卻 5 分鐘","tg.harm":"諧波 XABCD","tg.bsp":"纏論 1B–3S","tg.bi":"纏論筆","tg.zs":"中樞框","tg.ema":"EMA 6/13/24/52","tg.macd":"MACD 副圖","tg.mdiv":"動能背離","tg.cdiv":"纏論背馳","btn.zin.title":"放大 K 線（顯示較少根）","btn.zout.title":"縮小 K 線（顯示較多根）","btn.latest":"回到最新","tg.left":"天象欄","tg.left.title":"顯示／隱藏左欄天象看盤","tg.right":"訂單流欄","tg.right.title":"顯示／隱藏右欄即時訂單流","ohlc.hint":"滑鼠移到 K 線上可查看時間與 OHLC","pane.title":"窗口 {0} · {1} {2}","pane.symTitle":"窗口 {0} 品種","pane.tfTitle":"窗口 {0} 週期","pane.single":"⤢ 單圖","pane.close":"✕ 關閉","pane.single.title":"只看窗口 1（收起窗口 2，回到單圖）","pane.close.title":"關閉窗口 2（回到單圖）","pane.chgSnap":" 日線","pane.chgPreload":" 預載","mom.title":"EMA 與 K 線動能即時解讀","mom.k1":"① EMA 排列與零軸定位","mom.k2":"② 歸零軸判定（|DIF|/close ≤ 0.25%）","mom.k3":"③ MACD 動能狀態","mom.k4":"④ 近期背離／背馳摘要","mom.foot":"EMA6/13/24/52 由 MACD(12,26) 各 ÷2／×2 而來（級別定位尺；<b>EMA52 粗藍線＝本級別零軸、EMA24＝次級別零軸</b>）。實測提醒：<b>≥3 根空心柱</b>（老師版高位空）1H 零前視回測偏向動能延續而非反轉，僅作觀察窗、不單獨當反轉訊號。","mom.atHover":"（滑鼠位置）","mom.atRight":"（畫面最右）","mom.stack.bull":"多頭排列","mom.stack.bear":"空頭排列","mom.stack.mixed":"均線纏繞","mom.above":"上方","mom.below":"下方","mom.emaLine":"<b class=\"{0}\">{1}</b>（EMA6 {2} / 13 {3} / 24 {4} / 52 {5}）<br>收盤 <b>{6}</b>：在 EMA52（本級別零軸）<b>{7} {8}%</b>、在 EMA24（次級別零軸）<b>{9} {10}%</b>","mom.z.p3":"完美歸零軸（觸及 EMA52 ＋ 白線貼零）","mom.z.p4":"歸零軸．次級別站穩（EMA24 外＋白線貼零）","mom.z.p2":"白線貼近零軸（尚未配合 EMA52／EMA24 型態）","mom.z.touch52":"觸及 EMA52 零軸，但白線未貼零","mom.z.none":"未處於歸零軸位置","mom.z.line":"<b class=\"{0}\">{1}</b><br>|DIF|/close = <b>{2}%</b>{3}・DEA {4}","mom.z.near":"（≤0.25% 貼零）","mom.z.far":"（>0.25%，未貼零）","mom.deaAbove":"在零軸上","mom.deaBelow":"在零軸下","mom.macd.above":"零軸上","mom.macd.below":"零軸下","mom.macd.red":"紅柱","mom.macd.green":"綠柱","mom.macd.expand":"空心柱＝動能增強","mom.macd.shrink":"實心柱＝動能衰減","mom.macd.hollow":"空心","mom.macd.solid":"實心","mom.macd.bullLead":"多頭動能領先","mom.macd.bearLead":"空頭動能領先","mom.macd.line":"DIF {0}（{1}%）・{2} <b>{3}</b>，已連續 <b>{4}</b> 根{5}柱<br>DIF {6} DEA（{7}）{8}","mom.rel":"；與所選諧波 <b>{0} {1}</b> {2}","mom.long":"多","mom.short":"空","mom.sameDir":"<b class=\"good\">同向</b>","mom.oppDir":"<b class=\"bad\">反向</b>","mom.div.mom":"動能<b style=\"color:{0}\">{1}·{2}</b>（{3} 根前）","mom.div.cd":"纏論<b style=\"color:#A3E635\">{0}</b>{1}（{2} 根前）","mom.div.area":"（面積比 {0}）","mom.div.recent":"畫面最近：<br>{0}","mom.div.none":"此前沒有動能背離／纏論背馳訊號","cdiv.bottom":"底背馳","cdiv.top":"頂背馳","sig.title":"諧波訊號（orig_008・點擊跳轉）","sig.loading":"載入中…","sig.noCl":"此週期無 CL 打包快照","sig.hidden5m.title":"{0} 5m 諧波訊號（已隱藏）","sig.hidden5m.cnt":"實測 −0.046R","sig.hidden5m.body":"5m 已依設定隱藏諧波（實測 605 筆 83.6% / −0.046R，費用吃掉毛利 179%）。纏論、EMA、MACD、背離仍正常顯示；請切 <b>15m</b> 或 <b>1H</b> 看諧波。","sig.heading":"{0} {1} 歷史諧波訊號（{2} 筆・點擊跳轉）","sig.count":"載入 {0} 根 K 線","sig.empty":"{0} {1} 在目前載入的 {2} 根 K 線內尚無符合 orig_008 的諧波訊號（纏論買賣點仍直接顯示在圖上）。","sig.long":"▲ 多 LONG","sig.short":"▼ 空 SHORT","sig.meta":"週期：{0} · 確認：{1} UTC<br>掛單 D: <b>{2}</b> · SL: {3} · TP: {4}{5}","sig.invalid":" · <span class=\"warn\">D 已在確認價外</span>","tfnote.cl":"<b>CL=F 受限 CORS，無法直連即時；顯示打包快照（非即時，{0} 台北）。絕不偽造即時價。</b><br>","tfnote.untested":"<b>目前週期 {0}：{1}｜看圖／待測 —— 尚未回測，無實測勝率，不可當已驗證訊號使用。</b><br>","tfnote.base":"實測勝率（BTC／ETH／SOL 共同 OOS 2024–2026・maker_limitD TP 0.25R SL×1.5）：<b>1H ★主 94.6% (+0.157R, 56筆)</b>｜<b>15m 次選 90.4% (+0.076R, 209筆，費用吃毛利 44%，嚴禁追價)</b>｜4H 93.3% (15筆 CI 跨 0，觀察用)｜<b>5m 83.6% (−0.046R，已隱藏諧波)</b>｜1D 0 筆不適合｜<b>45m／90m／3H／6H／12H／16H／32H／2D／3D／5D／1W 為看圖／待測</b>｜纏論在四週期皆無穩定加分，建議當標記不硬擋單","tfnote.cl2":"<br>CL 打包快照：1H／4H／1D 等 9 個週期（無 5m）；無公開 L2 盤口，右欄不顯示訂單流。","tfnote.live":"<br>即時版：最後一根 K 線由 WebSocket tickers.last 即時驅動（未收盤）；諧波／纏論訊號以「已收盤確認根」為準，未收盤根的訊號僅作預覽。","hdr.chgSnap":" 日線（快照）","hdr.chgPreload":" 預載快照","hdr.hilo":"24h 高 {0} / 低 {1}{2}","hdr.vol":" · 量 {0} {1}","hdr.clSnap":"CL=F 打包快照（非即時）","hdr.preload":"預載快照（非即時）· {0} 台北","hdr.snapDaily":"日線快照 {0}（{1}{2}%）· 打包 {3} 台北","pill.loading":"● 載入中…","pill.snapshot":"● 快照（非即時）","pill.offline":"● 離線快照（即時連線失敗）","pill.down":"● 連線失敗 · 重試中","pill.preload":"● 預載快照 · 連線中…","pill.okxLive":"● OKX 即時","pill.connecting":"● OKX 即時 · WS 連線中…","pill.reconnect":"● 斷線 · 重試中","pill.fallback":"● {0}","venue.okx":"OKX","venue.okx.pill":"OKX 即時","venue.binanceFapi":"Binance 永續","venue.binanceSpot":"Binance 現貨","venue.bybitLinear":"Bybit 永續","venue.bybitSpot":"Bybit 現貨","venue.binancePill":"Binance 備援即時","venue.bybitPill":"Bybit 備援即時","venue.fallbackLive":"備援即時","src.clSnap":"資料源：CL=F 打包快照（{0} 台北）· 非即時 · 無法直連（CORS 受限）","src.fallback":"資料源：{0} 備援即時（{1} REST）· OKX 無法連線 · REST 更新 {2} 台北{3}","src.lastQuote":" · 最新報價 {0} 台北","src.okx":"資料源：OKX 公開 REST + WebSocket（免金鑰）· REST 更新 {0} 台北{1}","src.livePrice":" · 即時價 {0} 台北","src.preload":"資料源：預載快照（OKX 打包 {0} 台北）· 非即時{1}","src.preload.down":"（即時連線失敗）","src.preload.connecting":" · 正在連線 OKX → Binance → Bybit…","sb.clSnap":"CL=F 受限 CORS，無法直連即時；顯示打包快照（{0} 台北）。WTI 原油無免費公開 L2 盤口 → 右欄不顯示訂單流（絕不偽造即時價）。","sb.down.snap":"即時連線失敗（OKX、Binance、Bybit 皆無法連線）· 目前顯示預載快照（{0} 台北，非即時；{1} 根 K 線）（第 {2} 次{3}）· 錯誤：{4} · 可按右上「↻ 手動重連」","sb.retryAuto":"，{0} 秒後自動重試","sb.down.none":"連線失敗 · 重試中（第 {0} 次{1}）· {2} · 可按右上「↻ 手動重連」","sb.retryIn":"，{0} 秒後重試","sb.preload":"預載快照已即時顯示（OKX 打包 {0} 台北，非即時）· 正在連線取得即時行情（OKX → Binance → Bybit，單一請求 {1} 秒逾時）…","sb.fallback":"● 備援即時 · 來源 {0}（{1}，OKX 無法連線）· {2}每 {3} 秒 REST 輪詢報價、60 秒補齊 K 線／盤口／成交 · {4} {5} · 已載入 {6} 根 K 線{7}","sb.okxFail":"OKX 失敗：{0} · ","sb.partialFail":" · 部分 REST 失敗：{0}","sb.reconnect":"行情 WebSocket 斷線 · 指數退避重連中（第 {0} 次{1}）· 已載入的 K 線仍可看{2}","sb.connecting":"連線中… 向 OKX 公開 REST 取得 K 線，並建立 WebSocket（tickers / trades / books5）；OKX 失敗時自動改用 Binance／Bybit 備援","sb.live":"● LIVE · 來源 OKX 即時 · WS 已連線（{0}）· 最後訊息 {1} 秒前 · {2} {3} · 已載入 {4} 根 K 線（最後一根由即時價驅動，未收盤）{5}","sb.noSource":"無法連線任何行情源","chart.loading":"載入中…","chart.preloadInit":"預載快照載入中…","chart.noPreload":"連線中… 取得 {0} {1} K 線（預載快照未含此品種/週期）","chart.clNone":"CL=F 受限 CORS，無法直連即時；顯示打包快照（{0} 台北）。此週期 {1} 無打包快照，請切換 1H／4H／1D 等。","chart.failRetry":"連線失敗 · 重試中…\n{0}","chart.connecting":"連線中…","sym.suffixFut":"期貨","sym.suffixUs":"美股","name.perp":"永續","name.usPerp":"美股永續","name.cl":"WTI 原油 CL=F","sym.title":"{0}（{1}）","tf.tag.neg":"83.6% 負","tf.tag.star":"★主 94.6%","tf.tag.few":"93.3% 少","tf.tag.none":"樣本無","tf.native":"OKX 原生 {0}","tf.agg":"{0}×{1} 精確聚合","tf.aggWeekly":"{0}×{1} 週線精確聚合","tf.note5mSuffix":"（已隱藏諧波：實測 −0.046R，費用吃毛利 179%）","tf.chartOnly":"（看圖／待測）","tf.title.5m":"5m：OOS 605筆 83.6% / −0.046R（打平 87.3%，費用吃毛利 179%，已隱藏諧波）","tf.title.15m":"15m：OOS 209筆 90.4% / +0.076R（打平 84.3%，須 maker 限價）","tf.title.45m":"45m：3×15m 精確聚合（看圖／待測）","tf.title.1H":"1H ★主：OOS 56筆 94.6% / +0.157R（打平 82.5%，全期 181筆 89.0%）","tf.title.90m":"90m：6×15m 精確聚合（看圖／待測）","tf.title.3H":"3H：3×1H 精確聚合（看圖／待測）","tf.title.4H":"4H：OOS 15筆 93.3% / +0.151R（CI 跨 0，樣本偏少）","tf.title.6H":"6H：OKX 原生（看圖／待測）","tf.title.12H":"12H：OKX 原生（看圖／待測）","tf.title.16H":"16H：4×4H 精確聚合（看圖／待測）","tf.title.1D":"1D：OOS 0 筆成交（9年僅 5筆 60% / −0.256R，不適合）","tf.title.32H":"32H：8×4H 精確聚合（看圖／待測）","tf.title.2D":"2D：2×1D 精確聚合（看圖／待測）","tf.title.3D":"3D：3×1D 精確聚合（看圖／待測）","tf.title.5D":"5D：5×1D 精確聚合（看圖／待測）","tf.title.1W":"1W：7×1D 週線精確聚合（看圖／待測）","of.title":"即時訂單流","of.loading":"即時訂單流載入中…","of.loadingRetry":"連線失敗 · 重試中…（訂單流等待連線）","verdict.BUY+":"強偏買","verdict.BUY":"偏買","verdict.NEUTRAL":"觀望","verdict.SELL":"偏賣","verdict.SELL+":"強偏賣","verdict.NA":"無法評分","reason.imb":"盤口失衡 {0}（{1}）","reason.delta":"Net Δ {0}（{1}）","reason.big":"大單 {0}買/{1}賣（{2}）","reason.join":"＋","reason.naIncomplete":"盤口或成交資料不完整，本輪不評分（等待 REST／WS 補齊）","reason.naVerdict":"盤口或成交資料不完整，本輪不評分","reason.naCl":"CL=F 期貨無免費 L2 盤口源，不推算訂單流（絕不偽造即時價）","crowd.long":"多頭擁擠","crowd.short":"空頭擁擠","of.funding":"資金費率","of.liveTime":"即時","of.snapTime":"快照","of.metaTime":"{0} {1} 台北","of.fundCrowd":"資金費率 {0}{1}%・{2}","of.snapBadge":"預載訂單流快照 · {0} 台北 · 非即時（{1}）","of.snapWhyErr":"即時連線失敗，暫以此快照顯示","of.snapWhyOk":"即時 REST 連線成功後自動取代","of.tagPreload":"{0}・預載快照 {1}","of.snapPrice":"快照價 {0} 台北","of.bidAsk":"買一／賣一","of.spread":"價差","of.imbTitle":"前 {0} 檔掛單失衡比 (bid−ask)/(bid+ask)","of.bidSide":"買盤 {0} {1}","of.askSide":"賣盤 {0} {1}","of.notional":"名義金額：買 {0}／賣 {1}（前 {2} 檔）","of.thickerBid":"買盤較厚（下方掛單較多）","of.thickerAsk":"賣盤較厚（上方掛單較多）","of.snapBook":"・快照盤口（非即時）","of.depthTitle":"盤口深度（前 {0} 檔・量以 {1} 計）","of.thBidSz":"買量","of.thBidPx":"買價","of.thAskPx":"賣價","of.thAskSz":"賣量","of.tradesTitle":"近 {0} 筆逐筆成交（主動買 vs 主動賣・滾動 120 筆）","of.tradesTitleSnap":"近 {0} 筆逐筆成交（主動買 vs 主動賣・快照）","of.actBuy":"主動買","of.actSell":"主動賣","of.actBuyVol":"主動買量","of.actSellVol":"主動賣量","of.buyShare":"買方占比","of.buyShareVal":"{0}%（量）／{1}%（筆數）","of.barTxtBuy":"主動買 {0}（{1}%）","of.barTxtSell":"主動賣 {0}","of.span":"成交區間","of.spanApprox":"（約 {0} 秒）","of.bigTitle":"大單掃盤標記 ≥ 平均 {0} ×5（門檻 {1}）","of.bigNone":"近 {0} 筆成交中無 ≥5 倍平均量的掃盤大單。","of.bigSum":"共 {0} 筆・合計 {1}","of.perpSnap":"永續合約資料（快照）","of.perpLive":"永續合約資料（每 60 秒 REST 更新）","of.oi":"未平倉 OI","of.mark":"標記價格","of.fundNext":"下次","of.fundIn":"（{0} 分後）","of.snapNoFund":"快照未含資金費率／OI","of.contract":"合約資料","of.nonPerp":"此品種非永續合約：無資金費率、無未平倉合約 OI、無標記價格。","of.altSpotNone":"備援現貨來源無資金費率／OI／標記價格","of.fundOiLoading":"資金費率／OI 載入中…","of.altSpotPrefix":"{0} 備援現貨","of.nonOkx":"此品種非 OKX 永續合約","of.srcSnap":"來源：orderflow_latest.json（scheduled 5m 訂單流監控）· 快照 {0} 台北 · 非即時","of.srcAlt":"來源：{0} 備援 REST（{1}：depth 15 檔・trades 100・ticker 24hr{2}）＋ 每 {3} 秒輪詢 · 更新 {4} 台北（OKX 無法連線時的備援即時源）","of.srcAltDeriv":"・資金費率／OI／標記價","of.srcOkx":"來源：OKX 公開 REST（books15・trades100・funding・OI・mark）＋ WebSocket（tickers・trades・books5）· 更新 {0} 台北","of.priceLive":"即時價 {0} 台北","of.priceClose":"收盤價 {0} 台北","of.liveWs5":"前 5 檔即時 WS（books5）＋ 6–15 檔每 60 秒 REST 補齊","of.rest15":"REST 15 檔快照（WS books5 等待中）","of.updated":"・更新 {0}","of.bookWait":"盤口資料等待載入（REST books 15 檔）…","of.tagPerp":"・永續","of.tagSpot":"・現貨","of.tagFallback":"・{0}備援","of.clTag":"CL=F · 快照（無即時訂單流）","of.clSnapBanner":"CL=F 受限 CORS，無法直連即時；顯示打包快照（{0} 台北）","of.clBasic":"打包快照基本資訊（非訂單流）","of.clClose1h":"1H 收盤","of.clBar1h":"1H K 線","of.clVol":"・量 {0}","of.clDailyClose":"日線收盤","of.clDailyChg":"日線漲跌","of.clSrc":"來源：dashboard_harmonic kline_data.js 的 CL=F 打包快照（Yahoo Finance）· 快照 {0} 台北","of.noConclusion":"無買賣結論","notify.fallback":"本瀏覽器需用 http://localhost 才能跳系統彈窗，改用音效＋標題閃爍提醒","notify.titleDefault":"看盤台提醒","notify.ctorFail":"（系統通知建立失敗：{0}）","notify.unsupported":"（此瀏覽器環境沒有 Notification API；已改用音效＋標題閃爍）","notify.testTitle":"【看盤台提醒】桌面通知已啟用","notify.testFlash":"【提醒已開】{0} {1}","notify.testBodyShort":"{0} {1}：強偏買賣／結論翻轉／新確認訊號將即時提醒","notify.grantedNote":"系統桌面通知已授權：強偏買賣（|分數|≥4）／結論翻轉／新確認諧波・纏論 1B–3S 訊號 → 系統通知＋音效＋標題閃爍（冷卻 {0} 秒；訊號每個只提醒一次）。","notify.permNote":"（Notification 權限：{0}）","notify.cdChanged":"系統桌面通知已授權：冷卻時間已改為 {0} 秒。","notify.cdFallback":"（冷卻 {0} 秒）","alert.strong":"【{0}】{1} {2} {3}/5","alert.flip":"【結論翻轉 {0} → {1}】{2} {3}","alert.body":"{0} {1}{2} · {3}{4}","alert.chg24":"（{0}{1}% 24h）","alert.fundCrowd":" · 資金費率 {0}{1}% {2}","alert.newTitle":"{0} 新確認訊號","alert.harmPart":"諧波 {0} {1}（確認 {2} UTC・D {3}・SL {4}・TP {5}）","alert.harmFlash":"【諧波 {0} {1}】{2} {3}","alert.chanPart":"纏論 {0}（{1}・確認 {2} UTC・{3}）","alert.chanFlash":"【纏論 {0}】{1} {2}","alert.more":"▲多","alert.short":"▼空","alert.buyPoint":"買點","alert.sellPoint":"賣點","cv.bullTag":"▲多 {0}","cv.bearTag":"▼空 {0}","cv.dOrder":"D掛單","cv.topDiv":"頂背","cv.botDiv":"底背","cv.topCdiv":"頂馳","cv.botCdiv":"底馳","mdiv.div_cont":"連跳","mdiv.div_sep":"分跳","mdiv.momentum_weak":"不足","mdiv.dif_weak":"線背","mdiv.hidden":"隱形","cv.macdTitleWide":"MACD(12,26,9)  DIF白 / DEA黃 · 空心增強 / 實心衰減","cv.macdTitleNarrow":"MACD(12,26,9) DIF白/DEA黃","cv.area":"面積×{0}","cv.liveLine":"即時價 {0}","cv.snapClose":"快照收盤 {0}","cv.preloadClose":"預載快照收盤 {0}","cv.close":"收盤 {0}","cv.extraMdiv":"動能背離：<b style=\"color:{0}\">{1}（{2}）</b>","cv.extraCdiv":"纏論背馳：<b style=\"color:#A3E635\">{0}</b>{1}","cv.extraBsp":"纏論：<b>{0}</b>","cv.buy":"買","cv.sell":"賣","cv.barSnap":"快照 K 線","cv.barPreload":"預載快照 K 線（非即時）","cv.barLive":"即時未收盤 K 線","cv.barLatest":"最新可見","cv.ohlcAt":"{0}：{1}","cv.ohlcLive":"即時價 <b>{0}</b>（{1} {2}）","cv.hoverHint":"（滑鼠移上或拖曳查看前面 K 線與 MACD）","astro.title":"天象看盤","astro.loading":"星曆載入中…","astro.noData":"星曆資料未載入","astro.tag":"星曆快照 {0} 台北","astro.now":"現在（即時計算）· {0} 台北","astro.waxing":"盈月（漸亮）","astro.waning":"虧月（漸暗）","astro.subLive":"{0}・照明度 <b>{1}%</b>・黃經差 <b>{2}°</b>・月齡 {3} 天","astro.subSnap":"{0}・照明度 <b>{1}%</b>・黃經差 <b>{2}°</b>・月齡 {3} 天","astro.nextNew":"距下次新月","astro.nextFull":"距下次滿月","astro.inDays":"{0} 天・{1}","astro.snapTitle":"星曆快照（{0} 台北）","astro.bodiesTitle":"十大天體黃經（黃道・快照當日春分點）","astro.thBody":"天體","astro.thLon":"黃經","astro.thSign":"星座","astro.thMotion":"動","astro.aspTitle":"當前重要相位（容許度 ≤6°・{0} 組）","astro.aspNone":"目前無 6° 內的重要相位","astro.aspOrb":"誤 {0}°｜{1}","astro.applying":"入相","astro.separating":"出相","astro.eventsTitle":"前後 14 天重要天象（台北時間）","astro.note":"．星曆為天文軌道計算值，非占卜解讀；快照計算於 {0} 台北。「現在」月相為精簡即時公式（平均朔望月）估算，僅供對照。","moon.新月":"新月","moon.蠟眉月":"蠟眉月","moon.上弦月":"上弦月","moon.盈凸月":"盈凸月","moon.滿月":"滿月","moon.虧凸月":"虧凸月","moon.下弦月":"下弦月","moon.殘月":"殘月","body.太陽":"太陽","body.月亮":"月亮","body.水星":"水星","body.金星":"金星","body.火星":"火星","body.木星":"木星","body.土星":"土星","body.天王星":"天王星","body.海王星":"海王星","body.冥王星":"冥王星","sign.牡羊座":"牡羊座","sign.白羊座":"白羊座","sign.金牛座":"金牛座","sign.雙子座":"雙子座","sign.巨蟹座":"巨蟹座","sign.獅子座":"獅子座","sign.處女座":"處女座","sign.天秤座":"天秤座","sign.天蠍座":"天蠍座","sign.射手座":"射手座","sign.摩羯座":"摩羯座","sign.水瓶座":"水瓶座","sign.雙魚座":"雙魚座","asp.合":"合","asp.六分":"六分","asp.刑":"刑","asp.沖":"沖","asp.三分":"三分","astro.kind.月相":"月相","astro.kind.順逆行":"順逆行","astro.kind.相位":"相位","astro.kind.換座":"換座","astro.disclaimer":"天象屬週期／市場情緒輔助參考，未經本策略勝率回測驗證。","astro.uiNote":"天文星曆計算值：PyEphem 高精度星曆（黃經誤差 <0.01°）","astro.enter":"進入","astro.exact":"精確","astro.retroTurn":"逆行轉折（轉 R）","astro.directTurn":"順行轉折（轉 D）","mdiv.hidden_kiss":"隱叉","notify.bodyFallback":"{0} {1}：{2}","alert.partJoin":"；","cv.listJoin":"・"},
+    'zh-CN': {"doc.title":"⚡ 实时看盘台 · 本地 WebSocket 版（OKX 公开行情）","brand.title":"⚡ 实时看盘台","brand.sub":"电脑本地单文件 · 直连 OKX 公开 REST + WebSocket · 预载快照＋多源备用（Binance／Bybit）· 免后端免密钥","tz":"台北","btn.retry":"↻ 手动重连","btn.retry.title":"重新连接行情源（OKX → Binance → Bybit REST 与 OKX WebSocket）","status.boot":"预载快照加载中… 开页即显示内嵌快照，后台连接 OKX → Binance → Bybit 公开行情","src.boot":"数据源：预载快照＋ OKX → Binance → Bybit 公开 REST（免密钥）· 等待连接…","lbl.tpe":"台北","lbl.utc":"UTC","layout.label":"图表窗口","btn.single":"单图","btn.single.title":"单图：1 个图表窗口（全宽）","btn.dual":"双图","btn.dual.title":"双图：2 个并排独立图表窗口（各自品种／周期；点哪一格，上方工具栏与右栏就跟哪一格）","btn.notify.off":"🔔 桌面通知：关","btn.notify.onSystem":"🔔 桌面通知：开（系统弹窗＋音效）","btn.notify.onFallback":"🔔 桌面通知：开（音效＋标题闪烁）","btn.notify.title":"开启后：强偏买卖（|分数|≥4）／结论翻转／新确认谐波・缠论 1B–3S 信号 → 系统桌面通知＋提示音＋标题闪烁","btn.sound.on":"🔊 音效提示：开","btn.sound.off":"🔊 音效提示：关","btn.sound.title":"提示音开关（Web Audio 柔和 ding；file:// 下没有系统弹窗时仍听得到）","cd.title":"同一类提醒的冷却时间（避免刷屏）","cd.30":"冷却 30 秒","cd.60":"冷却 60 秒","cd.300":"冷却 5 分钟","tg.harm":"谐波 XABCD","tg.bsp":"缠论 1B–3S","tg.bi":"缠论笔","tg.zs":"中枢框","tg.ema":"EMA 6/13/24/52","tg.macd":"MACD 副图","tg.mdiv":"动能背离","tg.cdiv":"缠论背驰","btn.zin.title":"放大 K 线（显示较少根）","btn.zout.title":"缩小 K 线（显示较多根）","btn.latest":"回到最新","tg.left":"天象栏","tg.left.title":"显示／隐藏左栏天象看盘","tg.right":"订单流栏","tg.right.title":"显示／隐藏右栏实时订单流","ohlc.hint":"鼠标移到 K 线上可查看时间与 OHLC","pane.title":"窗口 {0} · {1} {2}","pane.symTitle":"窗口 {0} 品种","pane.tfTitle":"窗口 {0} 周期","pane.single":"⤢ 单图","pane.close":"✕ 关闭","pane.single.title":"只看窗口 1（收起窗口 2，回到单图）","pane.close.title":"关闭窗口 2（回到单图）","pane.chgSnap":" 日线","pane.chgPreload":" 预载","mom.title":"EMA 与 K 线动能实时解读","mom.k1":"① EMA 排列与零轴定位","mom.k2":"② 归零轴判定（|DIF|/close ≤ 0.25%）","mom.k3":"③ MACD 动能状态","mom.k4":"④ 近期背离／背驰摘要","mom.foot":"EMA6/13/24/52 由 MACD(12,26) 各 ÷2／×2 而来（级别定位尺；<b>EMA52 粗蓝线＝本级别零轴、EMA24＝次级别零轴</b>）。实测提醒：<b>≥3 根空心柱</b>（老师版高位空）1H 零前视回测偏向动能延续而非反转，仅作观察窗、不单独当反转信号。","mom.atHover":"（鼠标位置）","mom.atRight":"（画面最右）","mom.stack.bull":"多头排列","mom.stack.bear":"空头排列","mom.stack.mixed":"均线缠绕","mom.above":"上方","mom.below":"下方","mom.emaLine":"<b class=\"{0}\">{1}</b>（EMA6 {2} / 13 {3} / 24 {4} / 52 {5}）<br>收盘 <b>{6}</b>：在 EMA52（本级别零轴）<b>{7} {8}%</b>、在 EMA24（次级别零轴）<b>{9} {10}%</b>","mom.z.p3":"完美归零轴（触及 EMA52 ＋ 白线贴零）","mom.z.p4":"归零轴．次级别站稳（EMA24 外＋白线贴零）","mom.z.p2":"白线贴近零轴（尚未配合 EMA52／EMA24 形态）","mom.z.touch52":"触及 EMA52 零轴，但白线未贴零","mom.z.none":"未处于归零轴位置","mom.z.line":"<b class=\"{0}\">{1}</b><br>|DIF|/close = <b>{2}%</b>{3}・DEA {4}","mom.z.near":"（≤0.25% 贴零）","mom.z.far":"（>0.25%，未贴零）","mom.deaAbove":"在零轴上","mom.deaBelow":"在零轴下","mom.macd.above":"零轴上","mom.macd.below":"零轴下","mom.macd.red":"红柱","mom.macd.green":"绿柱","mom.macd.expand":"空心柱＝动能增强","mom.macd.shrink":"实心柱＝动能衰减","mom.macd.hollow":"空心","mom.macd.solid":"实心","mom.macd.bullLead":"多头动能领先","mom.macd.bearLead":"空头动能领先","mom.macd.line":"DIF {0}（{1}%）・{2} <b>{3}</b>，已连续 <b>{4}</b> 根{5}柱<br>DIF {6} DEA（{7}）{8}","mom.rel":"；与所选谐波 <b>{0} {1}</b> {2}","mom.long":"多","mom.short":"空","mom.sameDir":"<b class=\"good\">同向</b>","mom.oppDir":"<b class=\"bad\">反向</b>","mom.div.mom":"动能<b style=\"color:{0}\">{1}·{2}</b>（{3} 根前）","mom.div.cd":"缠论<b style=\"color:#A3E635\">{0}</b>{1}（{2} 根前）","mom.div.area":"（面积比 {0}）","mom.div.recent":"画面最近：<br>{0}","mom.div.none":"此前没有动能背离／缠论背驰信号","cdiv.bottom":"底背驰","cdiv.top":"顶背驰","sig.title":"谐波信号（orig_008・点击跳转）","sig.loading":"加载中…","sig.noCl":"此周期无 CL 打包快照","sig.hidden5m.title":"{0} 5m 谐波信号（已隐藏）","sig.hidden5m.cnt":"实测 −0.046R","sig.hidden5m.body":"5m 已按设置隐藏谐波（实测 605 笔 83.6% / −0.046R，费用吃掉毛利 179%）。缠论、EMA、MACD、背离仍正常显示；请切 <b>15m</b> 或 <b>1H</b> 看谐波。","sig.heading":"{0} {1} 历史谐波信号（{2} 笔・点击跳转）","sig.count":"加载 {0} 根 K 线","sig.empty":"{0} {1} 在当前加载的 {2} 根 K 线内暂无符合 orig_008 的谐波信号（缠论买卖点仍直接显示在图上）。","sig.long":"▲ 多 LONG","sig.short":"▼ 空 SHORT","sig.meta":"周期：{0} · 确认：{1} UTC<br>挂单 D: <b>{2}</b> · SL: {3} · TP: {4}{5}","sig.invalid":" · <span class=\"warn\">D 已在确认价外</span>","tfnote.cl":"<b>CL=F 受限于 CORS，无法直连实时；显示打包快照（非实时，{0} 台北）。绝不伪造实时价。</b><br>","tfnote.untested":"<b>当前周期 {0}：{1}｜看图／待测 —— 尚未回测，无实测胜率，不可当已验证信号使用。</b><br>","tfnote.base":"实测胜率（BTC／ETH／SOL 共同 OOS 2024–2026・maker_limitD TP 0.25R SL×1.5）：<b>1H ★主 94.6% (+0.157R, 56笔)</b>｜<b>15m 次选 90.4% (+0.076R, 209笔，费用吃毛利 44%，严禁追价)</b>｜4H 93.3% (15笔 CI 跨 0，观察用)｜<b>5m 83.6% (−0.046R，已隐藏谐波)</b>｜1D 0 笔不适合｜<b>45m／90m／3H／6H／12H／16H／32H／2D／3D／5D／1W 为看图／待测</b>｜缠论在四周期皆无稳定加分，建议当标记不硬挡单","tfnote.cl2":"<br>CL 打包快照：1H／4H／1D 等 9 个周期（无 5m）；无公开 L2 盘口，右栏不显示订单流。","tfnote.live":"<br>实时版：最后一根 K 线由 WebSocket tickers.last 实时驱动（未收盘）；谐波／缠论信号以「已收盘确认根」为准，未收盘根的信号仅作预览。","hdr.chgSnap":" 日线（快照）","hdr.chgPreload":" 预载快照","hdr.hilo":"24h 高 {0} / 低 {1}{2}","hdr.vol":" · 量 {0} {1}","hdr.clSnap":"CL=F 打包快照（非实时）","hdr.preload":"预载快照（非实时）· {0} 台北","hdr.snapDaily":"日线快照 {0}（{1}{2}%）· 打包 {3} 台北","pill.loading":"● 加载中…","pill.snapshot":"● 快照（非实时）","pill.offline":"● 离线快照（实时连接失败）","pill.down":"● 连接失败 · 重试中","pill.preload":"● 预载快照 · 连接中…","pill.okxLive":"● OKX 实时","pill.connecting":"● OKX 实时 · WS 连接中…","pill.reconnect":"● 断线 · 重试中","pill.fallback":"● {0}","venue.okx":"OKX","venue.okx.pill":"OKX 实时","venue.binanceFapi":"Binance 永续","venue.binanceSpot":"Binance 现货","venue.bybitLinear":"Bybit 永续","venue.bybitSpot":"Bybit 现货","venue.binancePill":"Binance 备用实时","venue.bybitPill":"Bybit 备用实时","venue.fallbackLive":"备用实时","src.clSnap":"数据源：CL=F 打包快照（{0} 台北）· 非实时 · 无法直连（CORS 受限）","src.fallback":"数据源：{0} 备用实时（{1} REST）· OKX 无法连接 · REST 更新 {2} 台北{3}","src.lastQuote":" · 最新报价 {0} 台北","src.okx":"数据源：OKX 公开 REST + WebSocket（免密码）· REST 更新 {0} 台北{1}","src.livePrice":" · 实时价 {0} 台北","src.preload":"数据源：预载快照（OKX 打包 {0} 台北）· 非实时{1}","src.preload.down":"（实时连接失败）","src.preload.connecting":" · 正在连接 OKX → Binance → Bybit…","sb.clSnap":"CL=F 受限于 CORS，无法直连实时；显示打包快照（{0} 台北）。WTI 原油无免费公开 L2 盘口 → 右栏不显示订单流（绝不伪造实时价）。","sb.down.snap":"实时连接失败（OKX、Binance、Bybit 均无法连接）· 当前显示预载快照（{0} 台北，非实时；{1} 根 K 线）（第 {2} 次{3}）· 错误：{4} · 可按右上「↻ 手动重连」","sb.retryAuto":"，{0} 秒后自动重试","sb.down.none":"连接失败 · 重试中（第 {0} 次{1}）· {2} · 可按右上「↻ 手动重连」","sb.retryIn":"，{0} 秒后重试","sb.preload":"预载快照已立即显示（OKX 打包 {0} 台北，非实时）· 正在连接获取实时行情（OKX → Binance → Bybit，单请求 {1} 秒超时）…","sb.fallback":"● 备用实时 · 来源 {0}（{1}，OKX 无法连接）· {2}每 {3} 秒 REST 轮询报价、60 秒补齐 K 线／盘口／成交 · {4} {5} · 已加载 {6} 根 K 线{7}","sb.okxFail":"OKX 失败：{0} · ","sb.partialFail":" · 部分 REST 失败：{0}","sb.reconnect":"行情 WebSocket 断线 · 指数退避重连中（第 {0} 次{1}）· 已加载的 K 线仍可看{2}","sb.connecting":"连接中… 向 OKX 公开 REST 取得 K 线，并建立 WebSocket（tickers / trades / books5）；OKX 失败时自动改用 Binance／Bybit 备用","sb.live":"● LIVE · 来源 OKX 实时 · WS 已连接（{0}）· 最后消息 {1} 秒前 · {2} {3} · 已加载 {4} 根 K 线（最后一根由实时价驱动，未收盘）{5}","sb.noSource":"无法连接任何行情源","chart.loading":"加载中…","chart.preloadInit":"预载快照加载中…","chart.noPreload":"连接中… 获取 {0} {1} K 线（预载快照未含此品种/周期）","chart.clNone":"CL=F 受限于 CORS，无法直连实时；显示打包快照（{0} 台北）。此周期 {1} 无打包快照，请切换 1H／4H／1D 等。","chart.failRetry":"连接失败 · 重试中…\n{0}","chart.connecting":"连接中…","sym.suffixFut":"期货","sym.suffixUs":"美股","name.perp":"永续","name.usPerp":"美股永续","name.cl":"WTI 原油 CL=F","sym.title":"{0}（{1}）","tf.tag.neg":"83.6% 负","tf.tag.star":"★主 94.6%","tf.tag.few":"93.3% 少","tf.tag.none":"样本无","tf.native":"OKX 原生 {0}","tf.agg":"{0}×{1} 精确聚合","tf.aggWeekly":"{0}×{1} 周线精确聚合","tf.note5mSuffix":"（已隐藏谐波：实测 −0.046R，费用吃毛利 179%）","tf.chartOnly":"（看图／待测）","tf.title.5m":"5m：OOS 605笔 83.6% / −0.046R（打平 87.3%，费用吃毛利 179%，已隐藏谐波）","tf.title.15m":"15m：OOS 209笔 90.4% / +0.076R（打平 84.3%，须 maker 限价）","tf.title.45m":"45m：3×15m 精确聚合（看图／待测）","tf.title.1H":"1H ★主：OOS 56笔 94.6% / +0.157R（打平 82.5%，全期 181笔 89.0%）","tf.title.90m":"90m：6×15m 精确聚合（看图／待测）","tf.title.3H":"3H：3×1H 精确聚合（看图／待测）","tf.title.4H":"4H：OOS 15笔 93.3% / +0.151R（CI 跨 0，样本偏少）","tf.title.6H":"6H：OKX 原生（看图／待测）","tf.title.12H":"12H：OKX 原生（看图／待测）","tf.title.16H":"16H：4×4H 精确聚合（看图／待测）","tf.title.1D":"1D：OOS 0 笔成交（9年仅 5笔 60% / −0.256R，不适合）","tf.title.32H":"32H：8×4H 精确聚合（看图／待测）","tf.title.2D":"2D：2×1D 精确聚合（看图／待测）","tf.title.3D":"3D：3×1D 精确聚合（看图／待测）","tf.title.5D":"5D：5×1D 精确聚合（看图／待测）","tf.title.1W":"1W：7×1D 周线精确聚合（看图／待测）","of.title":"实时订单流","of.loading":"实时订单流加载中…","of.loadingRetry":"连接失败 · 重试中…（订单流等待连接）","verdict.BUY+":"强偏买","verdict.BUY":"偏买","verdict.NEUTRAL":"观望","verdict.SELL":"偏卖","verdict.SELL+":"强偏卖","verdict.NA":"无法评分","reason.imb":"盘口失衡 {0}（{1}）","reason.delta":"Net Δ {0}（{1}）","reason.big":"大单 {0}买/{1}卖（{2}）","reason.join":"＋","reason.naIncomplete":"盘口或成交数据不完整，本轮不评分（等待 REST／WS 补齐）","reason.naVerdict":"盘口或成交数据不完整，本轮不评分","reason.naCl":"CL=F 期货无免费 L2 盘口源，不推算订单流（绝不伪造实时价）","crowd.long":"多头拥挤","crowd.short":"空头拥挤","of.funding":"资金费率","of.liveTime":"实时","of.snapTime":"快照","of.metaTime":"{0} {1} 台北","of.fundCrowd":"资金费率 {0}{1}%・{2}","of.snapBadge":"预载订单流快照 · {0} 台北 · 非实时（{1}）","of.snapWhyErr":"实时连接失败，暂以此快照显示","of.snapWhyOk":"实时 REST 连接成功后自动取代","of.tagPreload":"{0}・预载快照 {1}","of.snapPrice":"快照价 {0} 台北","of.bidAsk":"买一／卖一","of.spread":"价差","of.imbTitle":"前 {0} 档挂单失衡比 (bid−ask)/(bid+ask)","of.bidSide":"买盘 {0} {1}","of.askSide":"卖盘 {0} {1}","of.notional":"名义金额：买 {0}／卖 {1}（前 {2} 档）","of.thickerBid":"买盘较厚（下方挂单较多）","of.thickerAsk":"卖盘较厚（上方挂单较多）","of.snapBook":"・快照盘口（非实时）","of.depthTitle":"盘口深度（前 {0} 档・量以 {1} 计）","of.thBidSz":"买量","of.thBidPx":"买价","of.thAskPx":"卖价","of.thAskSz":"卖量","of.tradesTitle":"近 {0} 笔逐笔成交（主动买 vs 主动卖・滚动 120 笔）","of.tradesTitleSnap":"近 {0} 笔逐笔成交（主动买 vs 主动卖・快照）","of.actBuy":"主动买","of.actSell":"主动卖","of.actBuyVol":"主动买量","of.actSellVol":"主动卖量","of.buyShare":"买方占比","of.buyShareVal":"{0}%（量）／{1}%（笔数）","of.barTxtBuy":"主动买 {0}（{1}%）","of.barTxtSell":"主动卖 {0}","of.span":"成交区间","of.spanApprox":"（约 {0} 秒）","of.bigTitle":"大单扫盘标记 ≥ 平均 {0} ×5（门槛 {1}）","of.bigNone":"近 {0} 笔成交中无 ≥5 倍平均量的扫盘大单。","of.bigSum":"共 {0} 笔・合计 {1}","of.perpSnap":"永续合约数据（快照）","of.perpLive":"永续合约数据（每 60 秒 REST 更新）","of.oi":"未平仓 OI","of.mark":"标记价格","of.fundNext":"下次","of.fundIn":"（{0} 分后）","of.snapNoFund":"快照未含资金费率／OI","of.contract":"合约数据","of.nonPerp":"此品种非永续合约：无资金费率、无未平仓合约 OI、无标记价格。","of.altSpotNone":"备用现货来源无资金费率／OI／标记价格","of.fundOiLoading":"资金费率／OI 加载中…","of.altSpotPrefix":"{0} 备用现货","of.nonOkx":"此品种非 OKX 永续合约","of.srcSnap":"来源：orderflow_latest.json（scheduled 5m 订单流监控）· 快照 {0} 台北 · 非实时","of.srcAlt":"来源：{0} 备用 REST（{1}：depth 15 档・trades 100・ticker 24hr{2}）＋ 每 {3} 秒轮询 · 更新 {4} 台北（OKX 无法连接时的备用实时源）","of.srcAltDeriv":"・资金费率／OI／标记价","of.srcOkx":"来源：OKX 公开 REST（books15・trades100・funding・OI・mark）＋ WebSocket（tickers・trades・books5）· 更新 {0} 台北","of.priceLive":"实时价 {0} 台北","of.priceClose":"收盘价 {0} 台北","of.liveWs5":"前 5 档实时 WS（books5）＋ 6–15 档每 60 秒 REST 补齐","of.rest15":"REST 15 档快照（WS books5 等待中）","of.updated":"・更新 {0}","of.bookWait":"盘口数据等待加载（REST books 15 档）…","of.tagPerp":"・永续","of.tagSpot":"・现货","of.tagFallback":"・{0}备用","of.clTag":"CL=F · 快照（无实时订单流）","of.clSnapBanner":"CL=F 受限于 CORS，无法直连实时；显示打包快照（{0} 台北）","of.clBasic":"打包快照基本信息（非订单流）","of.clClose1h":"1H 收盘","of.clBar1h":"1H K 线","of.clVol":"・量 {0}","of.clDailyClose":"日线收盘","of.clDailyChg":"日线涨跌","of.clSrc":"来源：dashboard_harmonic kline_data.js 的 CL=F 打包快照（Yahoo Finance）· 快照 {0} 台北","of.noConclusion":"无买卖结论","notify.fallback":"本浏览器需用 http://localhost 才能弹系统窗口，改用音效＋标题闪烁提醒","notify.titleDefault":"看盘台提醒","notify.ctorFail":"（系统通知建立失败：{0}）","notify.unsupported":"（此浏览器环境没有 Notification API；已改用音效＋标题闪烁）","notify.testTitle":"【看盘台提醒】桌面通知已启用","notify.testFlash":"【提醒已开】{0} {1}","notify.testBodyShort":"{0} {1}：强偏买卖／结论翻转／新确认信号将实时提醒","notify.grantedNote":"系统桌面通知已授权：强偏买卖（|分数|≥4）／结论翻转／新确认谐波・缠论 1B–3S 信号 → 系统通知＋音效＋标题闪烁（冷却 {0} 秒；信号每个只提醒一次）。","notify.permNote":"（Notification 权限：{0}）","notify.cdChanged":"系统桌面通知已授权：冷却时间已改为 {0} 秒。","notify.cdFallback":"（冷却 {0} 秒）","alert.strong":"【{0}】{1} {2} {3}/5","alert.flip":"【结论翻转 {0} → {1}】{2} {3}","alert.body":"{0} {1}{2} · {3}{4}","alert.chg24":"（{0}{1}% 24h）","alert.fundCrowd":" · 资金费率 {0}{1}% {2}","alert.newTitle":"{0} 新确认信号","alert.harmPart":"谐波 {0} {1}（确认 {2} UTC・D {3}・SL {4}・TP {5}）","alert.harmFlash":"【谐波 {0} {1}】{2} {3}","alert.chanPart":"缠论 {0}（{1}・确认 {2} UTC・{3}）","alert.chanFlash":"【缠论 {0}】{1} {2}","alert.more":"▲多","alert.short":"▼空","alert.buyPoint":"买点","alert.sellPoint":"卖点","cv.bullTag":"▲多 {0}","cv.bearTag":"▼空 {0}","cv.dOrder":"D挂单","cv.topDiv":"顶背","cv.botDiv":"底背","cv.topCdiv":"顶驰","cv.botCdiv":"底驰","mdiv.div_cont":"连跳","mdiv.div_sep":"分跳","mdiv.momentum_weak":"不足","mdiv.dif_weak":"线背","mdiv.hidden":"隐形","cv.macdTitleWide":"MACD(12,26,9)  DIF白 / DEA黄 · 空心增强 / 实心衰减","cv.macdTitleNarrow":"MACD(12,26,9) DIF白/DEA黄","cv.area":"面积×{0}","cv.liveLine":"实时价 {0}","cv.snapClose":"快照收盘 {0}","cv.preloadClose":"预载快照收盘 {0}","cv.close":"收盘 {0}","cv.extraMdiv":"动能背离：<b style=\"color:{0}\">{1}（{2}）</b>","cv.extraCdiv":"缠论背驰：<b style=\"color:#A3E635\">{0}</b>{1}","cv.extraBsp":"缠论：<b>{0}</b>","cv.buy":"买","cv.sell":"卖","cv.barSnap":"快照 K 线","cv.barPreload":"预载快照 K 线（非实时）","cv.barLive":"实时未收盘 K 线","cv.barLatest":"最新可见","cv.ohlcAt":"{0}：{1}","cv.ohlcLive":"实时价 <b>{0}</b>（{1} {2}）","cv.hoverHint":"（鼠标移上或拖拽查看前面 K 线与 MACD）","astro.title":"天象看盘","astro.loading":"星历加载中…","astro.noData":"星历数据未载入","astro.tag":"星历快照 {0} 台北","astro.now":"现在（实时计算）· {0} 台北","astro.waxing":"盈月（渐亮）","astro.waning":"亏月（渐暗）","astro.subLive":"{0}・照明度 <b>{1}%</b>・黄经差 <b>{2}°</b>・月龄 {3} 天","astro.subSnap":"{0}・照明度 <b>{1}%</b>・黄经差 <b>{2}°</b>・月龄 {3} 天","astro.nextNew":"距下次新月","astro.nextFull":"距下次满月","astro.inDays":"{0} 天・{1}","astro.snapTitle":"星历快照（{0} 台北）","astro.bodiesTitle":"十大天体黄经（黄道・快照当日春分点）","astro.thBody":"天体","astro.thLon":"黄经","astro.thSign":"星座","astro.thMotion":"动","astro.aspTitle":"当前重要相位（容许度 ≤6°・{0} 组）","astro.aspNone":"目前无 6° 内的重要相位","astro.aspOrb":"误 {0}°｜{1}","astro.applying":"入相","astro.separating":"出相","astro.eventsTitle":"前后 14 天重要天象（台北时间）","astro.note":"．星历为天文轨道计算值，非占卜解读；快照计算于 {0} 台北。「现在」月相为精简实时公式（平均朔望月）估算，仅供对照。","moon.新月":"新月","moon.蠟眉月":"蛾眉月","moon.上弦月":"上弦月","moon.盈凸月":"盈凸月","moon.滿月":"满月","moon.虧凸月":"亏凸月","moon.下弦月":"下弦月","moon.殘月":"残月","body.太陽":"太阳","body.月亮":"月亮","body.水星":"水星","body.金星":"金星","body.火星":"火星","body.木星":"木星","body.土星":"土星","body.天王星":"天王星","body.海王星":"海王星","body.冥王星":"冥王星","sign.牡羊座":"白羊座","sign.白羊座":"白羊座","sign.金牛座":"金牛座","sign.雙子座":"双子座","sign.巨蟹座":"巨蟹座","sign.獅子座":"狮子座","sign.處女座":"处女座","sign.天秤座":"天秤座","sign.天蠍座":"天蝎座","sign.射手座":"射手座","sign.摩羯座":"摩羯座","sign.水瓶座":"水瓶座","sign.雙魚座":"双鱼座","asp.合":"合","asp.六分":"六分","asp.刑":"刑","asp.沖":"冲","asp.三分":"三分","astro.kind.月相":"月相","astro.kind.順逆行":"顺逆行","astro.kind.相位":"相位","astro.kind.換座":"换座","astro.disclaimer":"天象属周期／市场情绪辅助参考，未经本策略胜率回测验证。","astro.uiNote":"天文星历计算值：PyEphem 高精度星历（黄经误差 <0.01°）","astro.enter":"进入","astro.exact":"精确","astro.retroTurn":"逆行转折（转 R）","astro.directTurn":"顺行转折（转 D）","mdiv.hidden_kiss":"隐叉","notify.bodyFallback":"{0} {1}：{2}","alert.partJoin":"；","cv.listJoin":"・"},
+    'en': {"doc.title":"⚡ Live Cockpit · Local WebSocket Edition (OKX Public Data)","brand.title":"⚡ Live Cockpit","brand.sub":"Single local file · Direct OKX public REST + WebSocket · Embedded snapshot + multi-venue fallback (Binance/Bybit) · No backend, no API key","tz":"Taipei","btn.retry":"↻ Reconnect","btn.retry.title":"Reconnect market data (OKX → Binance → Bybit REST and OKX WebSocket)","status.boot":"Loading embedded snapshot… It renders instantly on open; connecting to OKX → Binance → Bybit in the background","src.boot":"Source: embedded snapshot + OKX → Binance → Bybit public REST (no key) · waiting to connect…","lbl.tpe":"Taipei","lbl.utc":"UTC","layout.label":"Chart layout","btn.single":"Single","btn.single.title":"Single: one chart pane (full width)","btn.dual":"Dual","btn.dual.title":"Dual: two side-by-side independent panes (each with its own symbol/timeframe; the active pane drives the toolbar and right column)","btn.notify.off":"🔔 Desktop alerts: off","btn.notify.onSystem":"🔔 Desktop alerts: on (popup + sound)","btn.notify.onFallback":"🔔 Desktop alerts: on (sound + title flash)","btn.notify.title":"When on: strong buy/sell (|score| ≥ 4), verdict flip, or new confirmed harmonic / Chan 1B–3S signal → system notification + sound + title flash","btn.sound.on":"🔊 Sound: on","btn.sound.off":"🔊 Sound: off","btn.sound.title":"Sound toggle (soft Web Audio ding; still audible under file:// where system popups are blocked)","cd.title":"Cooldown between alerts of the same kind (anti-spam)","cd.30":"Cooldown 30s","cd.60":"Cooldown 60s","cd.300":"Cooldown 5 min","tg.harm":"Harmonic XABCD","tg.bsp":"Chan 1B–3S","tg.bi":"Chan strokes","tg.zs":"Chan zones","tg.ema":"EMA 6/13/24/52","tg.macd":"MACD panel","tg.mdiv":"Momentum divergence","tg.cdiv":"Chan divergence","btn.zin.title":"Zoom in (fewer bars)","btn.zout.title":"Zoom out (more bars)","btn.latest":"Latest","tg.left":"Astro","tg.left.title":"Show / hide the astrology column","tg.right":"Order flow","tg.right.title":"Show / hide the live order flow column","ohlc.hint":"Hover a candle to see its time and OHLC","pane.title":"Pane {0} · {1} {2}","pane.symTitle":"Pane {0} symbol","pane.tfTitle":"Pane {0} timeframe","pane.single":"⤢ Single","pane.close":"✕ Close","pane.single.title":"Show pane 1 only (collapse pane 2, back to single)","pane.close.title":"Close pane 2 (back to single)","pane.chgSnap":" daily","pane.chgPreload":" snapshot","mom.title":"Live EMA & Momentum Readout","mom.k1":"① EMA stack & zero-axis position","mom.k2":"② Zero-axis check (|DIF|/close ≤ 0.25%)","mom.k3":"③ MACD momentum state","mom.k4":"④ Recent divergence summary","mom.foot":"EMA6/13/24/52 are derived from MACD(12,26) at half/double scale (a degree ruler; <b>thick blue EMA52 = current-degree zero axis, EMA24 = next-degree zero axis</b>). Backtest note: <b>≥3 hollow histogram bars</b> (the teacher-style high-level short) on 1H with no look-ahead leans to momentum continuation rather than reversal — treat as a watch window, not a standalone reversal signal.","mom.atHover":" (hover)","mom.atRight":" (rightmost bar)","mom.stack.bull":"Bullish stack","mom.stack.bear":"Bearish stack","mom.stack.mixed":"Intertwined MAs","mom.above":"above","mom.below":"below","mom.emaLine":"<b class=\"{0}\">{1}</b> (EMA6 {2} / 13 {3} / 24 {4} / 52 {5})<br>Close <b>{6}</b>: <b>{7} EMA52 (current-degree zero axis) by {8}%</b>, <b>{9} EMA24 (next-degree zero axis) by {10}%</b>","mom.z.p3":"Perfect zero-axis (touches EMA52 + DIF at zero)","mom.z.p4":"Zero-axis, lower degree holding (beyond EMA24 + DIF at zero)","mom.z.p2":"DIF near zero (EMA52/EMA24 pattern not yet aligned)","mom.z.touch52":"Touching EMA52 zero axis, DIF not at zero","mom.z.none":"Not at a zero-axis setup","mom.z.line":"<b class=\"{0}\">{1}</b><br>|DIF|/close = <b>{2}%</b>{3} · DEA {4}","mom.z.near":" (≤0.25%, at zero)","mom.z.far":" (>0.25%, away from zero)","mom.deaAbove":"above zero","mom.deaBelow":"below zero","mom.macd.above":"above zero","mom.macd.below":"below zero","mom.macd.red":"red bars","mom.macd.green":"green bars","mom.macd.expand":"hollow bars = momentum building","mom.macd.shrink":"solid bars = momentum fading","mom.macd.hollow":"hollow","mom.macd.solid":"solid","mom.macd.bullLead":"bullish momentum leads","mom.macd.bearLead":"bearish momentum leads","mom.macd.line":"DIF {0} ({1}%) · {2} <b>{3}</b>, {4} consecutive {5} bars<br>DIF {6} DEA ({7}){8}","mom.rel":"; vs selected harmonic <b>{0} {1}</b> {2}","mom.long":"Long","mom.short":"Short","mom.sameDir":"<b class=\"good\">aligned</b>","mom.oppDir":"<b class=\"bad\">opposed</b>","mom.div.mom":"Momentum <b style=\"color:{0}\">{1} · {2}</b> ({3} bars ago)","mom.div.cd":"Chan <b style=\"color:#A3E635\">{0}</b>{1} ({2} bars ago)","mom.div.area":" (area ratio {0})","mom.div.recent":"Most recent on screen:<br>{0}","mom.div.none":"No momentum divergence / Chan divergence before this bar","cdiv.bottom":"Bottom CDiv","cdiv.top":"Top CDiv","sig.title":"Harmonic signals (orig_008 · click to jump)","sig.loading":"Loading…","sig.noCl":"No packed CL snapshot for this timeframe","sig.hidden5m.title":"{0} 5m harmonic signals (hidden)","sig.hidden5m.cnt":"Backtest −0.046R","sig.hidden5m.body":"Harmonics are hidden on 5m by config (backtest: 605 trades, 83.6%, −0.046R; fees eat 179% of gross). Chan, EMA, MACD and divergence still display; switch to <b>15m</b> or <b>1H</b> for harmonics.","sig.heading":"{0} {1} harmonic history ({2} signals · click to jump)","sig.count":"{0} bars loaded","sig.empty":"No orig_008 harmonic signal in the {2} loaded bars of {0} {1} (Chan buy/sell points still show on the chart).","sig.long":"▲ Long","sig.short":"▼ Short","sig.meta":"TF: {0} · Confirmed: {1} UTC<br>Entry D: <b>{2}</b> · SL: {3} · TP: {4}{5}","sig.invalid":" · <span class=\"warn\">D already beyond confirmation price</span>","tfnote.cl":"<b>CL=F is CORS-blocked; showing the packed snapshot (not live, {0} Taipei). Live price is never faked.</b><br>","tfnote.untested":"<b>Current timeframe {0}: {1} | chart / untested — no backtest yet, no verified win rate; do not treat as a validated signal.</b><br>","tfnote.base":"Backtested win rate (BTC/ETH/SOL common OOS 2024–2026 · maker_limitD TP 0.25R SL×1.5): <b>1H ★core 94.6% (+0.157R, 56 trades)</b> | <b>15m runner-up 90.4% (+0.076R, 209 trades; fees eat 44% of gross — never chase price)</b> | 4H 93.3% (15 trades, CI crosses 0 — watch only) | <b>5m 83.6% (−0.046R, harmonics hidden)</b> | 1D 0 trades — unsuitable | <b>45m/90m/3H/6H/12H/16H/32H/2D/3D/5D/1W are chart-only / untested</b> | Chan adds no stable edge on the four tested timeframes — use as a marker, not a hard filter","tfnote.cl2":"<br>CL packed snapshot: 9 timeframes incl. 1H/4H/1D (no 5m); no public L2 book, so the right column shows no order flow.","tfnote.live":"<br>Live edition: the last bar is driven in real time by WebSocket tickers.last (still forming); harmonic/Chan signals count only on closed confirmation bars — signals on the forming bar are previews.","hdr.chgSnap":" daily (snapshot)","hdr.chgPreload":" snapshot","hdr.hilo":"24h H {0} / L {1}{2}","hdr.vol":" · Vol {0} {1}","hdr.clSnap":"CL=F packed snapshot (not live)","hdr.preload":"Snapshot (not live) · {0} Taipei","hdr.snapDaily":"Daily snapshot {0} ({1}{2}%) · packed {3} Taipei","pill.loading":"● Loading…","pill.snapshot":"● Snapshot (not live)","pill.offline":"● Offline snapshot (live connection failed)","pill.down":"● Connection failed · retrying","pill.preload":"● Snapshot · connecting…","pill.okxLive":"● OKX live","pill.connecting":"● OKX live · WS connecting…","pill.reconnect":"● Disconnected · retrying","pill.fallback":"● {0}","venue.okx":"OKX","venue.okx.pill":"OKX live","venue.binanceFapi":"Binance Futures","venue.binanceSpot":"Binance Spot","venue.bybitLinear":"Bybit Futures","venue.bybitSpot":"Bybit Spot","venue.binancePill":"Binance fallback live","venue.bybitPill":"Bybit fallback live","venue.fallbackLive":"fallback live","src.clSnap":"Source: CL=F packed snapshot ({0} Taipei) · not live · direct feed blocked (CORS)","src.fallback":"Source: {0} fallback live ({1} REST) · OKX unreachable · REST updated {2} Taipei{3}","src.lastQuote":" · last quote {0} Taipei","src.okx":"Source: OKX public REST + WebSocket (no key) · REST updated {0} Taipei{1}","src.livePrice":" · live price {0} Taipei","src.preload":"Source: embedded snapshot (OKX packed {0} Taipei) · not live{1}","src.preload.down":" (live connection failed)","src.preload.connecting":" · connecting OKX → Binance → Bybit…","sb.clSnap":"CL=F is CORS-blocked, cannot stream live; showing packed snapshot ({0} Taipei). WTI crude has no free public L2 book → no order flow in the right column (live price is never faked).","sb.down.snap":"Live connection failed (OKX, Binance, Bybit all unreachable) · showing embedded snapshot ({0} Taipei, not live; {1} bars) (attempt {2}{3}) · Error: {4} · press \"↻ Reconnect\" at top right","sb.retryAuto":", auto-retry in {0}s","sb.down.none":"Connection failed · retrying (attempt {0}{1}) · {2} · press \"↻ Reconnect\" at top right","sb.retryIn":", retrying in {0}s","sb.preload":"Embedded snapshot shown instantly (OKX packed {0} Taipei, not live) · fetching live data (OKX → Binance → Bybit, {1}s timeout per request)…","sb.fallback":"● Fallback live · source {0} ({1}, OKX unreachable) · {2}polls quote via REST every {3}s, bars/book/trades every 60s · {4} {5} · {6} bars loaded{7}","sb.okxFail":"OKX failed: {0} · ","sb.partialFail":" · some REST failed: {0}","sb.reconnect":"Market WebSocket disconnected · exponential backoff retry (attempt {0}{1}) · loaded bars remain viewable{2}","sb.connecting":"Connecting… fetching candles from OKX public REST and opening WebSocket (tickers / trades / books5); falls back to Binance/Bybit if OKX fails","sb.live":"● LIVE · source OKX live · WS connected ({0}) · last message {1}s ago · {2} {3} · {4} bars loaded (last bar driven by live price, still forming){5}","sb.noSource":"No market data source reachable","chart.loading":"Loading…","chart.preloadInit":"Loading snapshot…","chart.noPreload":"Connecting… fetching {0} {1} candles (not in the embedded snapshot)","chart.clNone":"CL=F is CORS-blocked; showing packed snapshot ({0} Taipei). No packed snapshot for {1} — switch to 1H/4H/1D etc.","chart.failRetry":"Connection failed · retrying…\n{0}","chart.connecting":"Connecting…","sym.suffixFut":"Futures","sym.suffixUs":"US","name.perp":"Perp","name.usPerp":"US Equity Perp","name.cl":"WTI Crude Oil CL=F","sym.title":"{0} ({1})","tf.tag.neg":"83.6% neg","tf.tag.star":"★Core 94.6%","tf.tag.few":"93.3% few","tf.tag.none":"no sample","tf.native":"OKX native {0}","tf.agg":"{0}×{1} exact aggregate","tf.aggWeekly":"{0}×{1} weekly exact aggregate","tf.note5mSuffix":" (harmonics hidden: backtest −0.046R, fees eat 179% of gross)","tf.chartOnly":" (chart / untested)","tf.title.5m":"5m: OOS 605 trades 83.6% / −0.046R (breakeven 87.3%; fees eat 179% of gross; harmonics hidden)","tf.title.15m":"15m: OOS 209 trades 90.4% / +0.076R (breakeven 84.3%; maker limit orders required)","tf.title.45m":"45m: 3×15m exact aggregate (chart / untested)","tf.title.1H":"1H ★core: OOS 56 trades 94.6% / +0.157R (breakeven 82.5%; full period 181 trades 89.0%)","tf.title.90m":"90m: 6×15m exact aggregate (chart / untested)","tf.title.3H":"3H: 3×1H exact aggregate (chart / untested)","tf.title.4H":"4H: OOS 15 trades 93.3% / +0.151R (CI crosses 0; small sample)","tf.title.6H":"6H: OKX native (chart / untested)","tf.title.12H":"12H: OKX native (chart / untested)","tf.title.16H":"16H: 4×4H exact aggregate (chart / untested)","tf.title.1D":"1D: OOS 0 trades (only 5 trades in 9 years, 60% / −0.256R — unsuitable)","tf.title.32H":"32H: 8×4H exact aggregate (chart / untested)","tf.title.2D":"2D: 2×1D exact aggregate (chart / untested)","tf.title.3D":"3D: 3×1D exact aggregate (chart / untested)","tf.title.5D":"5D: 5×1D exact aggregate (chart / untested)","tf.title.1W":"1W: 7×1D weekly exact aggregate (chart / untested)","of.title":"Live Order Flow","of.loading":"Loading live order flow…","of.loadingRetry":"Connection failed · retrying… (order flow waiting for connection)","verdict.BUY+":"Strong Buy","verdict.BUY":"Buy","verdict.NEUTRAL":"Neutral","verdict.SELL":"Sell","verdict.SELL+":"Strong Sell","verdict.NA":"No score","reason.imb":"Book imbalance {0} ({1})","reason.delta":"Net Δ {0} ({1})","reason.big":"Big prints {0} buy/{1} sell ({2})","reason.join":" + ","reason.naIncomplete":"Order book or trade data incomplete — no score this round (waiting for REST/WS)","reason.naVerdict":"Order book or trade data incomplete — no score","reason.naCl":"CL=F futures has no free L2 book source; order flow is not estimated (live price is never faked)","crowd.long":"Longs crowded","crowd.short":"Shorts crowded","of.funding":"Funding","of.liveTime":"Live","of.snapTime":"Snapshot","of.metaTime":"{0} {1} Taipei","of.fundCrowd":"Funding {0}{1}% · {2}","of.snapBadge":"Embedded order-flow snapshot · {0} Taipei · not live ({1})","of.snapWhyErr":"live connection failed — showing this snapshot for now","of.snapWhyOk":"replaced automatically once live REST connects","of.tagPreload":"{0} · snapshot {1}","of.snapPrice":"Snapshot price {0} Taipei","of.bidAsk":"Bid / Ask","of.spread":"Spread","of.imbTitle":"Top {0} levels imbalance (bid−ask)/(bid+ask)","of.bidSide":"Bids {0} {1}","of.askSide":"Asks {0} {1}","of.notional":"Notional: bids {0} / asks {1} (top {2} levels)","of.thickerBid":"Bids thicker (more resting below)","of.thickerAsk":"Asks thicker (more resting above)","of.snapBook":" · snapshot book (not live)","of.depthTitle":"Depth (top {0} levels · size in {1})","of.thBidSz":"Bid size","of.thBidPx":"Bid","of.thAskPx":"Ask","of.thAskSz":"Ask size","of.tradesTitle":"Last {0} trades (aggressive buy vs sell · rolling 120)","of.tradesTitleSnap":"Last {0} trades (aggressive buy vs sell · snapshot)","of.actBuy":"Buy","of.actSell":"Sell","of.actBuyVol":"Aggressive buy vol","of.actSellVol":"Aggressive sell vol","of.buyShare":"Buyer share","of.buyShareVal":"{0}% (vol) / {1}% (trades)","of.barTxtBuy":"Agg. buy {0} ({1}%)","of.barTxtSell":"Agg. sell {0}","of.span":"Trade window","of.spanApprox":" (~{0}s)","of.bigTitle":"Block prints ≥ {0} avg ×5 (threshold {1})","of.bigNone":"No trade ≥ 5× average size in the last {0} prints.","of.bigSum":"{0} prints · total {1}","of.perpSnap":"Perpetual derivatives (snapshot)","of.perpLive":"Perpetual derivatives (REST refresh every 60s)","of.oi":"Open interest","of.mark":"Mark price","of.fundNext":"next","of.fundIn":" (in {0}m)","of.snapNoFund":"Snapshot has no funding / OI","of.contract":"Contract info","of.nonPerp":"Not a perpetual contract: no funding rate, no open interest, no mark price.","of.altSpotNone":"Spot fallback source: no funding / OI / mark price","of.fundOiLoading":"Funding / OI loading…","of.altSpotPrefix":"{0} fallback spot","of.nonOkx":"Not an OKX perpetual contract","of.srcSnap":"Source: orderflow_latest.json (scheduled 5m order-flow monitor) · snapshot {0} Taipei · not live","of.srcAlt":"Source: {0} fallback REST ({1}: depth 15 levels · trades 100 · ticker 24hr{2}) + polling every {3}s · updated {4} Taipei (fallback live source while OKX is unreachable)","of.srcAltDeriv":" · funding/OI/mark","of.srcOkx":"Source: OKX public REST (books15 · trades100 · funding · OI · mark) + WebSocket (tickers · trades · books5) · updated {0} Taipei","of.priceLive":"Live price {0} Taipei","of.priceClose":"Close {0} Taipei","of.liveWs5":"top 5 levels live via WS (books5) + levels 6–15 via REST every 60s","of.rest15":"REST 15-level snapshot (waiting for WS books5)","of.updated":" · updated {0}","of.bookWait":"Waiting for order book (REST books, 15 levels)…","of.tagPerp":" · Perp","of.tagSpot":" · Spot","of.tagFallback":" · {0} fallback","of.clTag":"CL=F · snapshot (no live order flow)","of.clSnapBanner":"CL=F is CORS-blocked; showing packed snapshot ({0} Taipei)","of.clBasic":"Packed snapshot basics (not order flow)","of.clClose1h":"1H close","of.clBar1h":"1H bar","of.clVol":" · vol {0}","of.clDailyClose":"Daily close","of.clDailyChg":"Daily change","of.clSrc":"Source: CL=F packed snapshot from dashboard_harmonic kline_data.js (Yahoo Finance) · snapshot {0} Taipei","of.noConclusion":"No verdict","notify.fallback":"This browser needs http://localhost for system popups — using sound + title flash instead","notify.titleDefault":"Cockpit alert","notify.ctorFail":" (system notification failed: {0})","notify.unsupported":" (no Notification API in this browser; using sound + title flash)","notify.testTitle":"[Cockpit] Desktop alerts enabled","notify.testFlash":"[Alerts ON] {0} {1}","notify.testBodyShort":"{0} {1}: strong buy/sell, verdict flips and new confirmed signals will alert you live","notify.grantedNote":"System notifications granted: strong buy/sell (|score| ≥ 4) / verdict flip / new confirmed harmonic or Chan 1B–3S signal → system notification + sound + title flash (cooldown {0}s; each signal alerts once).","notify.permNote":" (Notification permission: {0})","notify.cdChanged":"System notifications granted: cooldown changed to {0}s.","notify.cdFallback":" (cooldown {0}s)","alert.strong":"[{0}] {1} {2} {3}/5","alert.flip":"[Verdict flip {0} → {1}] {2} {3}","alert.body":"{0} {1}{2} · {3}{4}","alert.chg24":" ({0}{1}% 24h)","alert.fundCrowd":" · Funding {0}{1}% {2}","alert.newTitle":"{0} new confirmed signal","alert.harmPart":"Harmonic {0} {1} (confirmed {2} UTC · D {3} · SL {4} · TP {5})","alert.harmFlash":"[Harmonic {0} {1}] {2} {3}","alert.chanPart":"Chan {0} ({1} · confirmed {2} UTC · {3})","alert.chanFlash":"[Chan {0}] {1} {2}","alert.more":"▲Long","alert.short":"▼Short","alert.buyPoint":"buy","alert.sellPoint":"sell","cv.bullTag":"▲Long {0}","cv.bearTag":"▼Short {0}","cv.dOrder":"D limit","cv.topDiv":"Top Div","cv.botDiv":"Bot Div","cv.topCdiv":"Top CDiv","cv.botCdiv":"Bot CDiv","mdiv.div_cont":"Cont","mdiv.div_sep":"Sep","mdiv.momentum_weak":"Weak","mdiv.dif_weak":"DIF","mdiv.hidden":"Hidden","cv.macdTitleWide":"MACD(12,26,9)  DIF white / DEA yellow · hollow rising / solid fading","cv.macdTitleNarrow":"MACD(12,26,9) DIF white/DEA yellow","cv.area":"Area×{0}","cv.liveLine":"Live {0}","cv.snapClose":"Snapshot close {0}","cv.preloadClose":"Snapshot close {0}","cv.close":"Close {0}","cv.extraMdiv":"Momentum divergence: <b style=\"color:{0}\">{1} ({2})</b>","cv.extraCdiv":"Chan divergence: <b style=\"color:#A3E635\">{0}</b>{1}","cv.extraBsp":"Chan: <b>{0}</b>","cv.buy":"B","cv.sell":"S","cv.barSnap":"Snapshot bar","cv.barPreload":"Snapshot bar (not live)","cv.barLive":"Live unclosed bar","cv.barLatest":"Latest visible","cv.ohlcAt":"{0}: {1}","cv.ohlcLive":"Live <b>{0}</b> ({1} {2})","cv.hoverHint":"(hover or drag to inspect earlier bars and MACD)","astro.title":"Astro Watch","astro.loading":"Loading ephemeris…","astro.noData":"Ephemeris not loaded","astro.tag":"Ephemeris snapshot {0} Taipei","astro.now":"Now (live-calculated) · {0} Taipei","astro.waxing":"Waxing (brightening)","astro.waning":"Waning (dimming)","astro.subLive":"{0} · illumination <b>{1}%</b> · elongation <b>{2}°</b> · age {3} d","astro.subSnap":"{0} · illumination <b>{1}%</b> · elongation <b>{2}°</b> · age {3} d","astro.nextNew":"Next new moon","astro.nextFull":"Next full moon","astro.inDays":"in {0} d · {1}","astro.snapTitle":"Ephemeris snapshot ({0} Taipei)","astro.bodiesTitle":"Ten bodies — ecliptic longitude (of-date equinox)","astro.thBody":"Body","astro.thLon":"Lon","astro.thSign":"Sign","astro.thMotion":"Rx","astro.aspTitle":"Major aspects (orb ≤ 6° · {0})","astro.aspNone":"No major aspects within 6° now","astro.aspOrb":"orb {0}° | {1}","astro.applying":"applying","astro.separating":"separating","astro.eventsTitle":"Key sky events ±14 days (Taipei time)","astro.note":" · Ephemeris values are computed from orbital mechanics, not divination; snapshot computed at {0} Taipei. The \"now\" moon phase uses a simplified live formula (mean synodic month) for reference only.","moon.新月":"New Moon","moon.蠟眉月":"Waxing Crescent","moon.上弦月":"First Quarter","moon.盈凸月":"Waxing Gibbous","moon.滿月":"Full Moon","moon.虧凸月":"Waning Gibbous","moon.下弦月":"Last Quarter","moon.殘月":"Waning Crescent","body.太陽":"Sun","body.月亮":"Moon","body.水星":"Mercury","body.金星":"Venus","body.火星":"Mars","body.木星":"Jupiter","body.土星":"Saturn","body.天王星":"Uranus","body.海王星":"Neptune","body.冥王星":"Pluto","sign.牡羊座":"Aries","sign.白羊座":"Aries","sign.金牛座":"Taurus","sign.雙子座":"Gemini","sign.巨蟹座":"Cancer","sign.獅子座":"Leo","sign.處女座":"Virgo","sign.天秤座":"Libra","sign.天蠍座":"Scorpio","sign.射手座":"Sagittarius","sign.摩羯座":"Capricorn","sign.水瓶座":"Aquarius","sign.雙魚座":"Pisces","asp.合":"Conjunction","asp.六分":"Sextile","asp.刑":"Square","asp.沖":"Opposition","asp.三分":"Trine","astro.kind.月相":"Moon phase","astro.kind.順逆行":"Station","astro.kind.相位":"Aspect","astro.kind.換座":"Ingress","astro.disclaimer":"Astrology is a supplementary cycle / sentiment reference, not validated by this strategy's win-rate backtest.","astro.uiNote":"Astronomical ephemeris: PyEphem high-precision (longitude error < 0.01°)","astro.enter":"enters","astro.exact":"exact","astro.retroTurn":"stations retrograde (turns R)","astro.directTurn":"stations direct (turns D)","mdiv.hidden_kiss":"Kiss","notify.bodyFallback":"{0} {1}: {2}","alert.partJoin":"; ","cv.listJoin":" · "},
+  };
+  function normLang(v) {
+    v = String(v == null ? '' : v);
+    if (v === 'zh-CN' || v === 'zh_CN' || v === 'zh-cn' || v === 'cn' || v === 'zh-Hans' || v === 'zh-hans') return 'zh-CN';
+    if (/^en/i.test(v)) return 'en';
+    return 'zh-TW';
+  }
+  function loadLangPref() {
+    try {
+      var v = window.localStorage ? window.localStorage.getItem(LANG_KEY) : null;
+      return v ? normLang(v) : 'zh-TW';
+    } catch (e) { return 'zh-TW'; }
+  }
+  var LANG = loadLangPref();             // 預設 zh-TW（繁體中文）；切換後存進 localStorage（cockpit_lang）
+  function saveLangPref(v) { try { if (window.localStorage) window.localStorage.setItem(LANG_KEY, v); } catch (e) {} }
+  function T(key) {
+    var d = DICT[LANG] || DICT['zh-TW'];
+    var s = d[key];
+    if (s == null) s = DICT['zh-TW'][key];
+    if (s == null) return key;
+    var argc = arguments.length;
+    if (argc > 1) {
+      for (var i = 1; i < argc; i++) s = s.split('{' + (i - 1) + '}').join(String(arguments[i] == null ? '' : arguments[i]));
+    }
+    return s;
+  }
+  function docTitle() { return T('doc.title'); }
+
+  // 靜態模板文字（template.html 以 id 對應；不依賴 querySelectorAll，測試 stub DOM 也能跑）
+  var STATIC_I18N = [
+    ['brand-title', 'brand.title', 'html'],
+    ['brand-sub', 'brand.sub', 'text'],
+    ['lbl-tpe', 'lbl.tpe', 'text'],
+    ['lbl-utc', 'lbl.utc', 'text'],
+    ['btn-retry', 'btn.retry', 'text'],
+    ['btn-retry', 'btn.retry.title', 'title'],
+    ['layout-label', 'layout.label', 'text'],
+    ['btn-single', 'btn.single', 'text'],
+    ['btn-single', 'btn.single.title', 'title'],
+    ['btn-dual', 'btn.dual', 'text'],
+    ['btn-dual', 'btn.dual.title', 'title'],
+    ['btn-notify', 'btn.notify.title', 'title'],
+    ['btn-sound', 'btn.sound.title', 'title'],
+    ['notify-cd', 'cd.title', 'title'],
+    ['opt-cd-30', 'cd.30', 'text'],
+    ['opt-cd-60', 'cd.60', 'text'],
+    ['opt-cd-300', 'cd.300', 'text'],
+    ['tg-harm', 'tg.harm', 'text'],
+    ['tg-bsp', 'tg.bsp', 'text'],
+    ['tg-bi', 'tg.bi', 'text'],
+    ['tg-zs', 'tg.zs', 'text'],
+    ['tg-ema', 'tg.ema', 'text'],
+    ['tg-macd', 'tg.macd', 'text'],
+    ['tg-mdiv', 'tg.mdiv', 'text'],
+    ['tg-cdiv', 'tg.cdiv', 'text'],
+    ['btn-zin', 'btn.zin.title', 'title'],
+    ['btn-zout', 'btn.zout.title', 'title'],
+    ['btn-latest', 'btn.latest', 'text'],
+    ['tg-left', 'tg.left', 'text'],
+    ['tg-left', 'tg.left.title', 'title'],
+    ['tg-right', 'tg.right', 'text'],
+    ['tg-right', 'tg.right.title', 'title'],
+    ['astro-title', 'astro.title', 'text'],
+    ['of-title', 'of.title', 'text'],
+    ['mom-title', 'mom.title', 'text'],
+    ['mom-k1', 'mom.k1', 'text'],
+    ['mom-k2', 'mom.k2', 'text'],
+    ['mom-k3', 'mom.k3', 'text'],
+    ['mom-k4', 'mom.k4', 'text'],
+    ['mom-foot', 'mom.foot', 'html']
+  ];
+  var ARIA_I18N = [['col-astro', 'astro.title'], ['col-of', 'of.title'], ['layout-btns', 'layout.label']];
+
+  function applyStaticI18n() {
+    for (var i = 0; i < STATIC_I18N.length; i++) {
+      var row = STATIC_I18N[i], el = $(row[0]);
+      if (!el) continue;
+      var v = T(row[1]);
+      if (row[2] === 'title') el.title = v;
+      else if (row[2] === 'html') el.innerHTML = v;
+      else el.textContent = v;
+    }
+    for (var j = 0; j < ARIA_I18N.length; j++) {
+      var ae = $(ARIA_I18N[j][0]);
+      if (ae && ae.setAttribute) ae.setAttribute('aria-label', T(ARIA_I18N[j][1]));
+    }
+    try { if (document.documentElement && document.documentElement.setAttribute) document.documentElement.setAttribute('lang', (LANG_META[LANG] || LANG_META['zh-TW']).htmlLang); } catch (e) {}
+    try { document.title = docTitle(); } catch (e) {}
+  }
+
+  function updateLangButtons() {
+    var ids = { 'zh-TW': 'btn-lang-tw', 'zh-CN': 'btn-lang-cn', 'en': 'btn-lang-en' };
+    for (var L in ids) {
+      var b = $(ids[L]);
+      if (!b || !b.classList) continue;
+      b.classList.toggle('active', L === LANG);
+      if (b.setAttribute) b.setAttribute('aria-pressed', L === LANG ? 'true' : 'false');
+    }
+  }
+
+  // ---- i18n display helpers (zh-TW originals stay in engine/data; translation happens only here) ----
+  function symHasSuffix(cfg) { return cfg.kind === 'snapshot' || /\s/.test(String(cfg.label || '')); }
+  function symLabel(cfg) {
+    if (LANG === 'zh-TW') return cfg.label;
+    if (cfg.kind === 'snapshot') return cfg.id + ' ' + T('sym.suffixFut');
+    if (/\s/.test(String(cfg.label || ''))) return cfg.id + ' ' + T('sym.suffixUs');
+    return cfg.id;
+  }
+  function symName(cfg) {
+    if (LANG === 'zh-TW') return cfg.name;
+    if (cfg.kind === 'snapshot') return T('name.cl');
+    return cfg.id + '/USDT ' + (/\s/.test(String(cfg.label || '')) ? T('name.usPerp') : T('name.perp'));
+  }
+  var TF_TAG_KEY = { '5m': 'tf.tag.neg', '1H': 'tf.tag.star', '4H': 'tf.tag.few', '1D': 'tf.tag.none' };
+  function tfTag(t) {
+    if (!t.tag) return '';
+    return TF_TAG_KEY[t.id] ? T(TF_TAG_KEY[t.id]) : t.tag;
+  }
+  function tfNoteText(t) {
+    if (LANG === 'zh-TW') return t.note;
+    var s;
+    if (t.id === '5m') s = T('tf.native', t.id) + T('tf.note5mSuffix');
+    else if (t.kind === 'native') s = T('tf.native', t.id);
+    else s = t.id === '1W' ? T('tf.aggWeekly', t.mult, t.baseBar) : T('tf.agg', t.mult, t.baseBar);
+    if (t.untested) s += T('tf.chartOnly');
+    return s;
+  }
+  function tfTitle(t) {
+    var k = 'tf.title.' + t.id;
+    var v = DICT[LANG] && DICT[LANG][k];
+    return v || t.title;
+  }
+  function vLabel(V) { return V ? T(V.labelKey || 'venue.okx') : ''; }
+  function vPill(V) { return V ? T(V.pillKey || 'venue.okx.pill') : T('venue.fallbackLive'); }
+  function verdictLabel(v) {
+    if (!v) return '';
+    // NA verdicts with a custom label (e.g. CL snapshot '無買賣結論' / 'No verdict') are localised at the call site already
+    if ((!v.verdict || v.verdict === 'NA') && v.label && v.label !== DICT['zh-TW']['verdict.NA']) return v.label;
+    return T('verdict.' + (v.verdict || 'NA'));
+  }
+  var VERDICT_BY_LABEL = { '強偏買': 'BUY+', '偏買': 'BUY', '觀望': 'NEUTRAL', '偏賣': 'SELL', '強偏賣': 'SELL+' };
+  function verdictByLabel(zh) { return VERDICT_BY_LABEL[zh] ? T('verdict.' + VERDICT_BY_LABEL[zh]) : zh; }
+  function crowdLabel(c) { return c === '多頭擁擠' ? T('crowd.long') : (c === '空頭擁擠' ? T('crowd.short') : (c || '')); }
+  function verdictReason(v) {
+    if (!v || LANG === 'zh-TW' || v.score == null) return (v && v.reason) || '';
+    var c = v.components || {};
+    var cfgi = c.imbalance || {};
+    var imb = cfgi.value != null ? ((cfgi.value >= 0 ? '+' : '') + (cfgi.value * 100).toFixed(1) + '%') : '—';
+    var imbPts = ((cfgi.points || 0) >= 0 ? '+' : '') + (cfgi.points || 0);
+    var cdel = c.delta || {};
+    var m = /Net Δ ([^（]+)/.exec(v.reason || '');
+    var net = (cdel.netUsd != null && E.fmtUsdSigned) ? E.fmtUsdSigned(cdel.netUsd) : (m ? m[1].trim() : '—');
+    var delPts = ((cdel.points || 0) >= 0 ? '+' : '') + (cdel.points || 0);
+    var big = c.big || { buy: 0, sell: 0, points: 0 };
+    var bigPts = ((big.points || 0) >= 0 ? '+' : '') + (big.points || 0);
+    return [T('reason.imb', imb, imbPts), T('reason.delta', net, delPts), T('reason.big', big.buy, big.sell, bigPts)].join(T('reason.join'));
+  }
+  var MDIV_MAP = { '連跳': 'mdiv.div_cont', '分跳': 'mdiv.div_sep', '不足': 'mdiv.momentum_weak', '線背': 'mdiv.dif_weak', '隱形': 'mdiv.hidden', '隱叉': 'mdiv.hidden_kiss' };
+  function mdivLabel(t) {
+    if (LANG === 'zh-TW') return String(t == null ? '' : t);
+    return String(t == null ? '' : t).split('+').map(function (x) { return MDIV_MAP[x] ? T(MDIV_MAP[x]) : x; }).join('+');
+  }
+  function cdivLabel(d) { return d === 1 ? T('cdiv.bottom') : T('cdiv.top'); }
+  function moonName(p) {
+    var k = 'moon.' + p;
+    var d = DICT[LANG] || {};
+    return d[k] || DICT['zh-TW'][k] || p;
+  }
+  function astroName(prefix, zh) {
+    var k = prefix + zh;
+    var d = DICT[LANG] || {};
+    return d[k] || DICT['zh-TW'][k] || zh;
+  }
+  var ASTRO_EN_MAP = [['逆行轉折（轉 R）', 'stations retrograde (turns R)'], ['順行轉折（轉 D）', 'stations direct (turns D)'], ['太陽', 'Sun'], ['月亮', 'Moon'], ['水星', 'Mercury'], ['金星', 'Venus'], ['火星', 'Mars'], ['木星', 'Jupiter'], ['土星', 'Saturn'], ['天王星', 'Uranus'], ['海王星', 'Neptune'], ['冥王星', 'Pluto'], ['三分', 'Trine'], ['六分', 'Sextile'], ['刑', 'Square'], ['沖', 'Opposition'], ['合', 'Conjunction'], ['進入', 'enters'], ['精確', 'exact'], ['牡羊座', 'Aries'], ['金牛座', 'Taurus'], ['雙子座', 'Gemini'], ['巨蟹座', 'Cancer'], ['獅子座', 'Leo'], ['處女座', 'Virgo'], ['天秤座', 'Libra'], ['天蠍座', 'Scorpio'], ['射手座', 'Sagittarius'], ['摩羯座', 'Capricorn'], ['水瓶座', 'Aquarius'], ['雙魚座', 'Pisces']];
+  var ASTRO_CN_MAP = [['太陽', '太阳'], ['進入', '进入'], ['精確', '精确'], ['牡羊座', '白羊座'], ['雙子座', '双子座'], ['獅子座', '狮子座'], ['處女座', '处女座'], ['天蠍座', '天蝎座'], ['雙魚座', '双鱼座'], ['沖', '冲'], ['順行', '顺行']];
+  function astroText(s) {
+    s = String(s == null ? '' : s);
+    if (LANG === 'zh-TW') return s;
+    var map = LANG === 'en' ? ASTRO_EN_MAP : ASTRO_CN_MAP;
+    for (var i = 0; i < map.length; i++) s = s.split(map[i][0]).join(map[i][1]);
+    if (LANG === 'en') s = s.replace(/（/g, ' (').replace(/）/g, ')');
+    return s;
+  }
+
   var OKX = 'https://www.okx.com';
   var MAX_BARS = 500;
   var REFRESH_MS = 60000;
@@ -1923,11 +2195,11 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
 
   // 即時來源（依序探測）。全部皆以 shell 實測 Origin: null CORS 標頭（見 README）。
   var VENUES = {
-    'okx': { id: 'okx', kind: 'okx', label: 'OKX', pill: 'OKX 即時', host: 'www.okx.com' },
-    'binance-fapi': { id: 'binance-fapi', kind: 'binance', market: 'fapi', base: 'https://fapi.binance.com', label: 'Binance 永續', pill: 'Binance 備援即時', host: 'fapi.binance.com' },
-    'binance-spot': { id: 'binance-spot', kind: 'binance', market: 'spot', base: 'https://data-api.binance.vision', label: 'Binance 現貨', pill: 'Binance 備援即時', host: 'data-api.binance.vision' },
-    'bybit-linear': { id: 'bybit-linear', kind: 'bybit', cat: 'linear', label: 'Bybit 永續', pill: 'Bybit 備援即時', host: 'api.bybit.com' },
-    'bybit-spot': { id: 'bybit-spot', kind: 'bybit', cat: 'spot', label: 'Bybit 現貨', pill: 'Bybit 備援即時', host: 'api.bybit.com' }
+    'okx': { id: 'okx', kind: 'okx', label: 'OKX', labelKey: 'venue.okx', pill: 'OKX 即時', pillKey: 'venue.okx.pill', host: 'www.okx.com' },
+    'binance-fapi': { id: 'binance-fapi', kind: 'binance', market: 'fapi', base: 'https://fapi.binance.com', label: 'Binance 永續', labelKey: 'venue.binanceFapi', pill: 'Binance 備援即時', pillKey: 'venue.binancePill', host: 'fapi.binance.com' },
+    'binance-spot': { id: 'binance-spot', kind: 'binance', market: 'spot', base: 'https://data-api.binance.vision', label: 'Binance 現貨', labelKey: 'venue.binanceSpot', pill: 'Binance 備援即時', pillKey: 'venue.binancePill', host: 'data-api.binance.vision' },
+    'bybit-linear': { id: 'bybit-linear', kind: 'bybit', cat: 'linear', label: 'Bybit 永續', labelKey: 'venue.bybitLinear', pill: 'Bybit 備援即時', pillKey: 'venue.bybitPill', host: 'api.bybit.com' },
+    'bybit-spot': { id: 'bybit-spot', kind: 'bybit', cat: 'spot', label: 'Bybit 現貨', labelKey: 'venue.bybitSpot', pill: 'Bybit 備援即時', pillKey: 'venue.bybitPill', host: 'api.bybit.com' }
   };
   var VENUE_ORDER = ['okx', 'binance-fapi', 'binance-spot', 'bybit-linear', 'bybit-spot'];
   var BINANCE_IV = { '5m': '5m', '15m': '15m', '1H': '1h', '4H': '4h', '6H': '6h', '12H': '12h', '1D': '1d' };
@@ -2014,7 +2286,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       book15: null, book5: null, trades: [], tradeIds: {},
       ctVal: 1, ctCcy: sym, instInfo: {},
       funding: null, oi: null, mark: null, metaErrors: [],
-      chartMsg: '預載快照載入中…',
+      chartMsg: T('chart.preloadInit'),
       snapChg: null, snapInfo: null,
       view: { visibleCount: 130, rightIdx: 0, hoverIdx: -1, hoverY: -1, selKey: null, dragging: false, dragStartX: 0, dragStartRight: 0, dragMoved: 0 },
       show: SHOW,
@@ -2432,7 +2704,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (S !== ACTIVE) { updatePaneHead(S); return; }
     var cfg = symCfg(S);
     var qSym = $('q-sym'), qPrice = $('q-price'), qChg = $('q-chg'), q24 = $('q-24h');
-    if (qSym) qSym.textContent = cfg.name + ' · ' + S.tf;
+    if (qSym) qSym.textContent = symName(cfg) + ' · ' + S.tf;
     var p = currentPrice(S);
     if (qPrice) {
       qPrice.textContent = p != null ? fmtPrice(p, S) : '—';
@@ -2441,18 +2713,18 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var chg = currentChgPct(S);
     if (qChg) {
       if (chg != null) {
-        qChg.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%' + (S.snap ? ' 日線（快照）' : (S.isPreload ? ' 預載快照' : ' 24h'));
+        qChg.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%' + (S.snap ? T('hdr.chgSnap') : (S.isPreload ? T('hdr.chgPreload') : ' 24h'));
         qChg.className = 'q-chg ' + (chg >= 0 ? 'good' : 'bad');
       } else { qChg.textContent = '—'; qChg.className = 'q-chg'; }
     }
     if (q24) {
       if (S.live && S.live.high24h) {
-        q24.textContent = '24h 高 ' + fmtPrice(S.live.high24h, S) + ' / 低 ' + fmtPrice(S.live.low24h, S) +
-          (S.live.volBase != null ? ' · 量 ' + fmtAmt(S.live.volBase) + ' ' + (S.ctCcy || S.sym) : '');
+        q24.textContent = T('hdr.hilo', fmtPrice(S.live.high24h, S), fmtPrice(S.live.low24h, S),
+          S.live.volBase != null ? T('hdr.vol', fmtAmt(S.live.volBase), (S.ctCcy || S.sym)) : '');
       } else if (S.snap) {
-        q24.textContent = S.snapInfo ? S.snapInfo : 'CL=F 打包快照（非即時）';
+        q24.textContent = S.snapInfo ? S.snapInfo : T('hdr.clSnap');
       } else if (S.isPreload) {
-        q24.textContent = '預載快照（非即時）· ' + ((PRELOAD && PRELOAD.built_tpe) || '—') + ' 台北';
+        q24.textContent = T('hdr.preload', (PRELOAD && PRELOAD.built_tpe) || '—');
       } else q24.textContent = '';
     }
     S._lastQuoteShown = p;
@@ -2480,17 +2752,17 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var hasSnapBars = S.isPreload && S.bars.length > 0;
     var V = S.venue ? VENUES[S.venue] : null;
     if (pill) {
-      var pc = 'conn-pill ', pt = '● 載入中…';
-      if (cs === 'snapshot') { pc += 'snapshot'; pt = '● 快照（非即時）'; }
+      var pc = 'conn-pill ', pt = T('pill.loading');
+      if (cs === 'snapshot') { pc += 'snapshot'; pt = T('pill.snapshot'); }
       else if (cs === 'down') {
-        if (S.bars.length) { pc += 'offline'; pt = '● 離線快照（即時連線失敗）'; }
-        else { pc += 'down'; pt = '● 連線失敗 · 重試中'; }
-      } else if (cs === 'preload') { pc += 'loading'; pt = '● 預載快照 · 連線中…'; }
-      else if (cs === 'fallback') { pc += 'live'; pt = '● ' + (V ? V.pill : '備援即時'); }
-      else if (cs === 'live') { pc += 'live'; pt = '● OKX 即時'; }
-      else if (cs === 'connecting') { pc += 'connecting'; pt = '● OKX 即時 · WS 連線中…'; }
-      else if (cs === 'reconnect') { pc += 'reconnect'; pt = '● 斷線 · 重試中'; }
-      else if (cs === 'loading') { pc += 'loading'; pt = '● 載入中…'; }
+        if (S.bars.length) { pc += 'offline'; pt = T('pill.offline'); }
+        else { pc += 'down'; pt = T('pill.down'); }
+      } else if (cs === 'preload') { pc += 'loading'; pt = T('pill.preload'); }
+      else if (cs === 'fallback') { pc += 'live'; pt = T('pill.fallback', V ? vPill(V) : T('venue.fallbackLive')); }
+      else if (cs === 'live') { pc += 'live'; pt = T('pill.okxLive'); }
+      else if (cs === 'connecting') { pc += 'connecting'; pt = T('pill.connecting'); }
+      else if (cs === 'reconnect') { pc += 'reconnect'; pt = T('pill.reconnect'); }
+      else if (cs === 'loading') { pc += 'loading'; pt = T('pill.loading'); }
       pill.className = pc;
       pill.textContent = pt;
     }
@@ -2498,46 +2770,47 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       var res = S.rest.lastOk ? new Date(S.rest.lastOk) : null;
       var restTxt = res ? pad2(tpeDate(S.rest.lastOk).getUTCHours()) + ':' + pad2(tpeDate(S.rest.lastOk).getUTCMinutes()) + ':' + pad2(tpeDate(S.rest.lastOk).getUTCSeconds()) : '—';
       var preBuilt = (PRELOAD && PRELOAD.built_tpe) || '—';
-      if (S.snap) src.textContent = '資料源：CL=F 打包快照（' + ((CLSNAP && CLSNAP.built_tpe) || '—') + ' 台北）· 非即時 · 無法直連（CORS 受限）';
-      else if (cs === 'fallback' && V) src.textContent = '資料源：' + V.label + ' 備援即時（' + V.host + ' REST）· OKX 無法連線 · REST 更新 ' + restTxt + ' 台北' + (S.live && S.live.ts ? ' · 最新報價 ' + fmtHMS(S.live.ts) + ' 台北' : '');
-      else if (cs === 'live' || cs === 'connecting' || cs === 'reconnect') src.textContent = '資料源：OKX 公開 REST + WebSocket（免金鑰）· REST 更新 ' + restTxt + ' 台北' + (S.live && S.live.ts ? ' · 即時價 ' + fmtHMS(S.live.ts) + ' 台北' : '');
-      else if (hasSnapBars) src.textContent = '資料源：預載快照（OKX 打包 ' + preBuilt + ' 台北）· 非即時' + (cs === 'down' ? '（即時連線失敗）' : ' · 正在連線 OKX → Binance → Bybit…');
-      else src.textContent = '資料源：OKX → Binance → Bybit 公開 REST（免金鑰）· 等待連線…';
+      if (S.snap) src.textContent = T('src.clSnap', (CLSNAP && CLSNAP.built_tpe) || '—');
+      else if (cs === 'fallback' && V) src.textContent = T('src.fallback', vLabel(V), V.host, restTxt, (S.live && S.live.ts ? T('src.lastQuote', fmtHMS(S.live.ts)) : ''));
+      else if (cs === 'live' || cs === 'connecting' || cs === 'reconnect') src.textContent = T('src.okx', restTxt, (S.live && S.live.ts ? T('src.livePrice', fmtHMS(S.live.ts)) : ''));
+      else if (hasSnapBars) src.textContent = T('src.preload', preBuilt, cs === 'down' ? T('src.preload.down') : T('src.preload.connecting'));
+      else src.textContent = T('src.boot');
     }
     if (!bar) return;
     var msg = '', cls = 'status-bar';
-    var errTxt = S.rest.err || '無法連線任何行情源';
+    var errTxt = S.rest.err || T('sb.noSource');
     if (cs === 'snapshot') {
-      msg = 'CL=F 受限 CORS，無法直連即時；顯示打包快照（' + ((CLSNAP && CLSNAP.built_tpe) || '—') + ' 台北）。WTI 原油無免費公開 L2 盤口 → 右欄不顯示訂單流（絕不偽造即時價）。';
+      msg = T('sb.clSnap', (CLSNAP && CLSNAP.built_tpe) || '—');
       cls += ' warn';
     } else if (cs === 'down') {
       if (S.bars.length) {
-        msg = '即時連線失敗（OKX、Binance、Bybit 皆無法連線）· 目前顯示預載快照（' + ((PRELOAD && PRELOAD.built_tpe) || '—') + ' 台北，非即時；' + S.bars.length + ' 根 K 線）' +
-          '（第 ' + (S.rest.failCount || 1) + ' 次' + (S.rest.nextRetryAt ? '，' + Math.max(0, Math.ceil((S.rest.nextRetryAt - now) / 1000)) + ' 秒後自動重試' : '') + '）· 錯誤：' + errTxt + ' · 可按右上「↻ 手動重連」';
+        msg = T('sb.down.snap', (PRELOAD && PRELOAD.built_tpe) || '—', S.bars.length, (S.rest.failCount || 1),
+          (S.rest.nextRetryAt ? T('sb.retryAuto', Math.max(0, Math.ceil((S.rest.nextRetryAt - now) / 1000))) : ''), errTxt);
       } else {
-        msg = '連線失敗 · 重試中（第 ' + (S.rest.failCount || 1) + ' 次' + (S.rest.nextRetryAt ? '，' + Math.max(0, Math.ceil((S.rest.nextRetryAt - now) / 1000)) + ' 秒後重試' : '') + '）· ' + errTxt + ' · 可按右上「↻ 手動重連」';
+        msg = T('sb.down.none', (S.rest.failCount || 1),
+          (S.rest.nextRetryAt ? T('sb.retryIn', Math.max(0, Math.ceil((S.rest.nextRetryAt - now) / 1000))) : ''), errTxt);
       }
       cls += ' err';
     } else if (cs === 'preload') {
-      msg = '預載快照已即時顯示（OKX 打包 ' + ((PRELOAD && PRELOAD.built_tpe) || '—') + ' 台北，非即時）· 正在連線取得即時行情（OKX → Binance → Bybit，單一請求 ' + (REQ_TIMEOUT_MS / 1000) + ' 秒逾時）…';
+      msg = T('sb.preload', (PRELOAD && PRELOAD.built_tpe) || '—', REQ_TIMEOUT_MS / 1000);
       cls += ' warn';
     } else if (cs === 'fallback') {
-      msg = '● 備援即時 · 來源 ' + (V ? V.label : '') + '（' + (V ? V.host : '') + '，OKX 無法連線）· ' +
-        (S.venueErrs && S.venueErrs.length ? 'OKX 失敗：' + S.venueErrs[0] + ' · ' : '') +
-        '每 ' + (FALLBACK_POLL_MS / 1000) + ' 秒 REST 輪詢報價、60 秒補齊 K 線／盤口／成交 · ' +
-        S.sym + ' ' + S.tf + ' · 已載入 ' + S.bars.length + ' 根 K 線' +
-        (S.metaErrors.length ? ' · 部分 REST 失敗：' + S.metaErrors.slice(-1)[0] : '');
+      msg = T('sb.fallback', (V ? vLabel(V) : ''), (V ? V.host : ''),
+        (S.venueErrs && S.venueErrs.length ? T('sb.okxFail', S.venueErrs[0]) : ''),
+        FALLBACK_POLL_MS / 1000, S.sym, S.tf, S.bars.length,
+        (S.metaErrors.length ? T('sb.partialFail', S.metaErrors.slice(-1)[0]) : ''));
       cls += ' live';
     } else if (cs === 'reconnect') {
-      msg = '行情 WebSocket 斷線 · 指數退避重連中（第 ' + (S.ws.attempts || 1) + ' 次' + (S.ws.nextRetryAt ? '，' + Math.max(0, Math.ceil((S.ws.nextRetryAt - now) / 1000)) + ' 秒後重試' : '') + '）· 已載入的 K 線仍可看' + (S.ws.err ? ' · ' + S.ws.err : '');
+      msg = T('sb.reconnect', (S.ws.attempts || 1),
+        (S.ws.nextRetryAt ? T('sb.retryIn', Math.max(0, Math.ceil((S.ws.nextRetryAt - now) / 1000))) : ''),
+        (S.ws.err ? ' · ' + S.ws.err : ''));
       cls += ' err';
     } else if (cs === 'connecting' || cs === 'loading') {
-      msg = '連線中… 向 OKX 公開 REST 取得 K 線，並建立 WebSocket（tickers / trades / books5）；OKX 失敗時自動改用 Binance／Bybit 備援';
+      msg = T('sb.connecting');
     } else if (cs === 'live') {
       var ago = S.ws.lastMsg ? Math.max(0, Math.round((now - S.ws.lastMsg) / 1000)) : 0;
-      msg = '● LIVE · 來源 OKX 即時 · WS 已連線（' + S.ws.endpoint.replace('wss://', '') + '）· 最後訊息 ' + ago + ' 秒前 · ' +
-        S.sym + ' ' + S.tf + ' · 已載入 ' + S.bars.length + ' 根 K 線（最後一根由即時價驅動，未收盤）' +
-        (S.metaErrors.length ? ' · 部分 REST 失敗：' + S.metaErrors.slice(-1)[0] : '');
+      msg = T('sb.live', S.ws.endpoint.replace('wss://', ''), ago, S.sym, S.tf, S.bars.length,
+        (S.metaErrors.length ? T('sb.partialFail', S.metaErrors.slice(-1)[0]) : ''));
       cls += ' live';
     }
     bar.className = cls;
@@ -2567,19 +2840,21 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       var sh = '';
       for (var i = 0; i < SYMBOLS.length; i++) {
         var sy = SYMBOLS[i];
-        sh += '<option value="' + sy.id + '">' + esc(sy.label) + '</option>';
+        sh += '<option value="' + sy.id + '">' + esc(symLabel(sy)) + '</option>';
       }
       d.symSel.innerHTML = sh;
       d.symSel.value = P.sym;
+      d.symSel.title = T('pane.symTitle', i + 1);
     }
     if (d.tfSel) {
       var th = '';
       for (var j = 0; j < TFS.length; j++) {
         var tf = TFS[j];
-        th += '<option value="' + tf.id + '">' + esc(tf.id) + (tf.tag ? ' · ' + esc(tf.tag) : '') + '</option>';
+        th += '<option value="' + tf.id + '">' + esc(tf.id) + (tf.tag ? ' · ' + esc(tfTag(tf)) : '') + '</option>';
       }
       d.tfSel.innerHTML = th;
       d.tfSel.value = P.tf;
+      d.tfSel.title = T('pane.tfTitle', i + 1);
     }
   }
 
@@ -2588,13 +2863,13 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (!d || !d.head) return;
     if (d.root && d.root.classList) d.root.classList.toggle('active', P === ACTIVE);
     var cfg = symCfg(P);
-    if (d.title) d.title.textContent = '窗口 ' + (P.idx + 1) + ' · ' + cfg.id + ' ' + P.tf;
+    if (d.title) d.title.textContent = T('pane.title', P.idx + 1, cfg.id, P.tf);
     var p = currentPrice(P);
     if (d.px) d.px.textContent = p != null ? fmtPrice(p, P) : '—';
     var chg = currentChgPct(P);
     if (d.chg) {
       if (chg != null) {
-        d.chg.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%' + (P.snap ? ' 日線' : (P.isPreload ? ' 預載' : ' 24h'));
+        d.chg.textContent = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%' + (P.snap ? T('pane.chgSnap') : (P.isPreload ? T('pane.chgPreload') : ' 24h'));
         d.chg.className = 'pane-chg ' + (chg >= 0 ? 'good' : 'bad');
       } else { d.chg.textContent = ''; d.chg.className = 'pane-chg'; }
     }
@@ -2602,8 +2877,8 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (d.symSel && d.symSel.value !== P.sym) d.symSel.value = P.sym;
     if (d.tfSel && d.tfSel.value !== P.tf) d.tfSel.value = P.tf;
     if (d.btn) {
-      d.btn.textContent = P.idx === 0 ? '⤢ 單圖' : '✕ 關閉';
-      d.btn.title = P.idx === 0 ? '只看窗口 1（收起窗口 2，回到單圖）' : '關閉窗口 2（回到單圖）';
+      d.btn.textContent = P.idx === 0 ? T('pane.single') : T('pane.close');
+      d.btn.title = P.idx === 0 ? T('pane.single.title') : T('pane.close.title');
     }
   }
 
@@ -2703,7 +2978,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     S.live = null;
     S.chartMsg = '';
     S.snapChg = null;
-    S.snapInfo = '預載快照（非即時）· ' + ((PRELOAD && PRELOAD.built_tpe) || '—') + ' 台北';
+    S.snapInfo = T('hdr.preload', (PRELOAD && PRELOAD.built_tpe) || '—');
     var d1 = PRELOAD.symbols[S.sym] && PRELOAD.symbols[S.sym]['1D'];
     if (d1 && d1.length >= 2) {
       var a = d1[d1.length - 1], b = d1[d1.length - 2];
@@ -2748,7 +3023,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
         if (!bars || !bars.length) throw new Error('回傳 0 根 K 線');
         return { venue: vid, bars: bars, errs: errs.slice() };
       }).catch(function (e) {
-        errs.push(VENUES[vid].label + '：' + ((e && e.message) ? e.message : String(e)));
+        errs.push(vLabel(VENUES[vid]) + '：' + ((e && e.message) ? e.message : String(e)));
         return next();
       });
     }
@@ -2778,7 +3053,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     // 1) instant embedded snapshot (never a blank grey canvas)
     var hadPre = applyPreload(S);
     if (!hadPre) {
-      S.chartMsg = '連線中… 取得 ' + cfg.inst + ' ' + S.tf + ' K 線（預載快照未含此品種/週期）';
+      S.chartMsg = T('chart.noPreload', cfg.inst, S.tf);
       updateConnUI(S); draw(S);
     } else updateConnUI(S);
     // 2) live fetch across venues (OKX → Binance → Bybit, 5.5s timeout each)
@@ -2968,7 +3243,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     S.rest.status = 'snapshot'; S.rest.lastOk = 0;
     if (!snap || !snap.length) {
       S.bars = []; S.ind = null;
-      S.chartMsg = 'CL=F 受限 CORS，無法直連即時；顯示打包快照（' + ((CLSNAP && CLSNAP.built_tpe) || '—') + ' 台北）。此週期 ' + tf + ' 無打包快照，請切換 1H／4H／1D 等。';
+      S.chartMsg = T('chart.clNone', (CLSNAP && CLSNAP.built_tpe) || '—', tf);
       updateConnUI(S); draw(S); renderSigList(S); updateHeaderQuote(S); renderOF(S);
       return;
     }
@@ -2985,7 +3260,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (d1 && d1.length >= 2) {
       var a = d1[d1.length - 1], b = d1[d1.length - 2];
       S.snapChg = (a[4] / b[4] - 1) * 100;
-      S.snapInfo = '日線快照 ' + fmtPrice(a[4], S) + '（' + (S.snapChg >= 0 ? '+' : '') + S.snapChg.toFixed(2) + '%）· 打包 ' + CLSNAP.built_tpe + ' 台北';
+      S.snapInfo = T('hdr.snapDaily', fmtPrice(a[4], S), (S.snapChg >= 0 ? '+' : ''), S.snapChg.toFixed(2), CLSNAP.built_tpe);
     }
     updateConnUI(S); draw(S); renderSigList(S); updateHeaderQuote(S); renderMomCard(S, lastVisibleIdx(S)); renderOF(S);
   }
@@ -2995,12 +3270,12 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     S.rest.status = 'error';
     if (err && err.all) {
       S.venueErrs = err.errs || [];
-      S.rest.err = S.venueErrs.join(' ｜ ') || '無法連線任何行情源';
+      S.rest.err = S.venueErrs.join(' ｜ ') || T('sb.noSource');
     } else {
       S.rest.err = (err && err.message) ? err.message : String(err);
     }
     S.rest.failCount = (S.rest.failCount || 0) + 1;
-    if (!S.bars.length) S.chartMsg = '連線失敗 · 重試中…\n' + S.rest.err;
+    if (!S.bars.length) S.chartMsg = T('chart.failRetry', S.rest.err);
     updateConnUI(S);
     draw(S);
     scheduleRestRetry(S);
@@ -3328,7 +3603,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var html = '';
     for (var i = 0; i < SYMBOLS.length; i++) {
       var s = SYMBOLS[i];
-      html += '<button type="button" class="chip sym' + (s.id === S.sym ? ' active' : '') + '" data-sym="' + s.id + '" title="' + esc(s.name + '（' + s.inst + '）') + '">' + esc(s.label) + '</button>';
+      html += '<button type="button" class="chip sym' + (s.id === S.sym ? ' active' : '') + '" data-sym="' + s.id + '" title="' + esc(T('sym.title', symName(s), s.inst)) + '">' + esc(symLabel(s)) + '</button>';
     }
     $('sym-btns').innerHTML = html;
   }
@@ -3336,8 +3611,8 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var html = '';
     for (var i = 0; i < TFS.length; i++) {
       var t = TFS[i];
-      html += '<button type="button" class="chip tf' + (t.id === S.tf ? ' active' : '') + '" data-tf="' + t.id + '" title="' + esc(t.title) + '">' + t.id +
-        (t.tag ? ' <span class="' + (t.star ? 'tf-star' : 'tf-tag') + '">' + esc(t.tag) + '</span>' : '') + '</button>';
+      html += '<button type="button" class="chip tf' + (t.id === S.tf ? ' active' : '') + '" data-tf="' + t.id + '" title="' + esc(tfTitle(t)) + '">' + t.id +
+        (t.tag ? ' <span class="' + (t.star ? 'tf-star' : 'tf-tag') + '">' + esc(tfTag(t)) + '</span>' : '') + '</button>';
     }
     $('tf-btns').innerHTML = html;
   }
@@ -3345,12 +3620,12 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (S !== ACTIVE) return;
     var tfC = tfCfg(S), txt = '';
     if (S.snap) {
-      txt += '<b>CL=F 受限 CORS，無法直連即時；顯示打包快照（非即時，' + ((CLSNAP && CLSNAP.built_tpe) || '—') + ' 台北）。絕不偽造即時價。</b><br>';
+      txt += T('tfnote.cl', (CLSNAP && CLSNAP.built_tpe) || '—');
     }
-    if (tfC.untested) txt += '<b>目前週期 ' + S.tf + '：' + esc(tfC.note) + '｜看圖／待測 —— 尚未回測，無實測勝率，不可當已驗證訊號使用。</b><br>';
-    txt += TF_NOTE_BASE;
-    if (S.snap) txt += '<br>CL 打包快照：1H／4H／1D 等 9 個週期（無 5m）；無公開 L2 盤口，右欄不顯示訂單流。';
-    else txt += '<br>即時版：最後一根 K 線由 WebSocket tickers.last 即時驅動（未收盤）；諧波／纏論訊號以「已收盤確認根」為準，未收盤根的訊號僅作預覽。';
+    if (tfC.untested) txt += T('tfnote.untested', S.tf, esc(tfNoteText(tfC)));
+    txt += T('tfnote.base');
+    if (S.snap) txt += T('tfnote.cl2');
+    else txt += T('tfnote.live');
     $('tf-note').innerHTML = txt;
   }
   function selectSymbolOn(S, sym) { S = S || ACTIVE;
@@ -3376,7 +3651,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     S.snapChg = null; S.snapInfo = null;
     S.sigSeen = null; S.sigListSig = '';
     S.view.hoverIdx = -1; S.view.selKey = null; S.view.rightIdx = 0;
-    S.chartMsg = '連線中…';
+    S.chartMsg = T('chart.connecting');
     S._lastQuoteShown = null;
     S.ctVal = cfg.kind === 'swap' ? (CTVAL_DEFAULT[S.sym] || 1) : 1;
     S.ctCcy = S.sym;
@@ -3399,26 +3674,26 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var ind = S.ind, host = $('sig-list'), title = $('sig-list-title'), cnt = $('sig-count');
     if (!host) return;
     if (!ind) {
-      host.innerHTML = '<div class="sub">' + esc(S.snap && !S.bars.length ? '此週期無 CL 打包快照' : '載入中…') + '</div>';
-      if (title) title.textContent = '諧波訊號（orig_008・點擊跳轉）';
+      host.innerHTML = '<div class="sub">' + esc(S.snap && !S.bars.length ? T('sig.noCl') : T('sig.loading')) + '</div>';
+      if (title) title.textContent = T('sig.title');
       if (cnt) cnt.textContent = '';
       S.sigListSig = '';
       return;
     }
     if (S.tf === '5m') {
-      if (title) title.textContent = S.sym + ' 5m 諧波訊號（已隱藏）';
-      if (cnt) cnt.textContent = '實測 −0.046R';
-      host.innerHTML = '<div class="sub">5m 已依設定隱藏諧波（實測 605 筆 83.6% / −0.046R，費用吃掉毛利 179%）。纏論、EMA、MACD、背離仍正常顯示；請切 <b>15m</b> 或 <b>1H</b> 看諧波。</div>';
-      S.sigListSig = '5m-hidden-' + S.sym;
+      if (title) title.textContent = T('sig.hidden5m.title', S.sym);
+      if (cnt) cnt.textContent = T('sig.hidden5m.cnt');
+      host.innerHTML = '<div class="sub">' + T('sig.hidden5m.body') + '</div>';
+      S.sigListSig = '5m-hidden-' + S.sym + '-' + LANG;
       return;
     }
-    var sig = S.sym + '|' + S.tf + '|' + S.bars.length + '|' + ind.harm.length + '|' + S.view.selKey + '|' + (S.bars.length ? S.bars[S.bars.length - 1][0] : 0);
+    var sig = LANG + '|' + S.sym + '|' + S.tf + '|' + S.bars.length + '|' + ind.harm.length + '|' + S.view.selKey + '|' + (S.bars.length ? S.bars[S.bars.length - 1][0] : 0);
     if (sig === S.sigListSig) return;
     S.sigListSig = sig;
-    if (title) title.textContent = S.sym + ' ' + S.tf + ' 歷史諧波訊號（' + ind.harm.length + ' 筆・點擊跳轉）';
-    if (cnt) cnt.textContent = '載入 ' + S.bars.length + ' 根 K 線';
+    if (title) title.textContent = T('sig.heading', S.sym, S.tf, ind.harm.length);
+    if (cnt) cnt.textContent = T('sig.count', S.bars.length);
     if (!ind.harm.length) {
-      host.innerHTML = '<div class="sub">' + S.sym + ' ' + S.tf + ' 在目前載入的 ' + S.bars.length + ' 根 K 線內尚無符合 orig_008 的諧波訊號（纏論買賣點仍直接顯示在圖上）。</div>';
+      host.innerHTML = '<div class="sub">' + T('sig.empty', S.sym, S.tf, S.bars.length) + '</div>';
       return;
     }
     var html = '';
@@ -3426,8 +3701,8 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       var h = ind.harm[i], t = S.bars[Math.min(Math.max(0, h.cf), S.bars.length - 1)][0];
       var isLong = h.d === 1, sel = harmKey(S, h) === S.view.selKey;
       html += '<div class="sig-item' + (sel ? ' sel' : '') + '" data-harm="' + i + '" role="button" tabindex="0">' +
-        '<div class="sig-top"><span>' + esc(h.p) + '</span><span class="pill ' + (isLong ? 'good' : 'bad') + '">' + (isLong ? '▲ 多 LONG' : '▼ 空 SHORT') + '</span></div>' +
-        '<div class="sig-meta">週期：' + S.tf + ' · 確認：' + fmtDateUTC(t) + ' UTC<br>掛單 D: <b>' + fmtPrice(h.dv, S) + '</b> · SL: ' + fmtPrice(h.sl, S) + ' · TP: ' + fmtPrice(h.tp, S) + (h.valid ? '' : ' · <span class="warn">D 已在確認價外</span>') + '</div></div>';
+        '<div class="sig-top"><span>' + esc(h.p) + '</span><span class="pill ' + (isLong ? 'good' : 'bad') + '">' + (isLong ? T('sig.long') : T('sig.short')) + '</span></div>' +
+        '<div class="sig-meta">' + T('sig.meta', S.tf, fmtDateUTC(t), fmtPrice(h.dv, S), fmtPrice(h.sl, S), fmtPrice(h.tp, S), (h.valid ? '' : T('sig.invalid'))) + '</div></div>';
     }
     host.innerHTML = html;
   }
@@ -3443,18 +3718,17 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var dif = ind.dif[idx], dea = ind.dea[idx], hist = ind.hist[idx], prevH = idx > 0 ? ind.hist[idx - 1] : 0;
     function pct(a, bb) { return (a - bb) / bb * 100; }
     var tag = $('mom-tag');
-    if (tag) tag.textContent = S.sym + ' · ' + S.tf + ' · ' + fmtFullUTC(ts) + (S.view.hoverIdx === idx && S.view.hoverIdx >= 0 ? '（滑鼠位置）' : '（畫面最右）');
+    if (tag) tag.textContent = S.sym + ' · ' + S.tf + ' · ' + fmtFullUTC(ts) + (S.view.hoverIdx === idx && S.view.hoverIdx >= 0 ? T('mom.atHover') : T('mom.atRight'));
 
     var stack, stackCol;
-    if (e6 > e13 && e13 > e24 && e24 > e52) { stack = '多頭排列'; stackCol = 'good'; }
-    else if (e6 < e13 && e13 < e24 && e24 < e52) { stack = '空頭排列'; stackCol = 'bad'; }
-    else { stack = '均線纏繞'; stackCol = 'warn'; }
+    if (e6 > e13 && e13 > e24 && e24 > e52) { stack = T('mom.stack.bull'); stackCol = 'good'; }
+    else if (e6 < e13 && e13 < e24 && e24 < e52) { stack = T('mom.stack.bear'); stackCol = 'bad'; }
+    else { stack = T('mom.stack.mixed'); stackCol = 'warn'; }
     var d52 = pct(c, e52), d24 = pct(c, e24);
     var elEma = $('mom-ema');
-    if (elEma) elEma.innerHTML =
-      '<b class="' + stackCol + '">' + stack + '</b>（EMA6 ' + fmtPrice(e6, S) + ' / 13 ' + fmtPrice(e13, S) + ' / 24 ' + fmtPrice(e24, S) + ' / 52 ' + fmtPrice(e52, S) + '）<br>' +
-      '收盤 <b>' + fmtPrice(c, S) + '</b>：在 EMA52（本級別零軸）<b>' + (d52 >= 0 ? '上方' : '下方') + ' ' + Math.abs(d52).toFixed(2) + '%</b>、' +
-      '在 EMA24（次級別零軸）<b>' + (d24 >= 0 ? '上方' : '下方') + ' ' + Math.abs(d24).toFixed(2) + '%</b>';
+    if (elEma) elEma.innerHTML = T('mom.emaLine', stackCol, stack, fmtPrice(e6, S), fmtPrice(e13, S), fmtPrice(e24, S), fmtPrice(e52, S),
+      fmtPrice(c, S), (d52 >= 0 ? T('mom.above') : T('mom.below')), Math.abs(d52).toFixed(2),
+      (d24 >= 0 ? T('mom.above') : T('mom.below')), Math.abs(d24).toFixed(2));
 
     var TOL = 0.0025, difPct = dif / c;
     var awayUp = -Infinity, awayDn = Infinity;
@@ -3471,15 +3745,14 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var p3 = touch52 && p2;
     var p4 = p2 && ((upCtx && c > e24) || (dnCtx && c < e24));
     var zTxt, zCol;
-    if (p3) { zTxt = '完美歸零軸（觸及 EMA52 ＋ 白線貼零）'; zCol = 'good'; }
-    else if (p4) { zTxt = '歸零軸．次級別站穩（EMA24 外＋白線貼零）'; zCol = 'good'; }
-    else if (p2) { zTxt = '白線貼近零軸（尚未配合 EMA52／EMA24 型態）'; zCol = 'warn'; }
-    else if (touch52) { zTxt = '觸及 EMA52 零軸，但白線未貼零'; zCol = 'warn'; }
-    else { zTxt = '未處於歸零軸位置'; zCol = ''; }
+    if (p3) { zTxt = T('mom.z.p3'); zCol = 'good'; }
+    else if (p4) { zTxt = T('mom.z.p4'); zCol = 'good'; }
+    else if (p2) { zTxt = T('mom.z.p2'); zCol = 'warn'; }
+    else if (touch52) { zTxt = T('mom.z.touch52'); zCol = 'warn'; }
+    else { zTxt = T('mom.z.none'); zCol = ''; }
     var elZero = $('mom-zero');
-    if (elZero) elZero.innerHTML =
-      '<b class="' + zCol + '">' + zTxt + '</b><br>|DIF|/close = <b>' + (Math.abs(difPct) * 100).toFixed(2) + '%</b>' +
-      (near0 ? '（≤0.25% 貼零）' : '（>0.25%，未貼零）') + '・DEA ' + (dea > 0 ? '在零軸上' : '在零軸下');
+    if (elZero) elZero.innerHTML = T('mom.z.line', zCol, zTxt, (Math.abs(difPct) * 100).toFixed(2),
+      (near0 ? T('mom.z.near') : T('mom.z.far')), (dea > 0 ? T('mom.deaAbove') : T('mom.deaBelow')));
 
     var expanding = hist >= 0 ? (hist >= prevH) : (hist <= prevH);
     function isExp(k) { var hv = ind.hist[k], pv = k > 0 ? ind.hist[k - 1] : 0; return hv >= 0 ? (hv >= pv) : (hv <= pv); }
@@ -3492,13 +3765,16 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (selIdx >= 0 && ind.harm[selIdx]) {
       var h = ind.harm[selIdx];
       var same = (h.d === 1) === bullMom;
-      relTxt = '；與所選諧波 <b>' + h.p + ' ' + (h.d === 1 ? '多' : '空') + '</b> ' + (same ? '<b class="good">同向</b>' : '<b class="bad">反向</b>');
+      relTxt = T('mom.rel', h.p, (h.d === 1 ? T('mom.long') : T('mom.short')), (same ? T('mom.sameDir') : T('mom.oppDir')));
     }
     var elMacd = $('mom-macd');
-    if (elMacd) elMacd.innerHTML =
-      'DIF ' + (dif > 0 ? '<b class="bad">零軸上</b>' : '<b class="good">零軸下</b>') + '（' + (difPct >= 0 ? '+' : '') + (difPct * 100).toFixed(2) + '%）・' +
-      (hist >= 0 ? '<b class="bad">紅柱</b>' : '<b class="good">綠柱</b>') + ' <b>' + (expanding ? '空心柱＝動能增強' : '實心柱＝動能衰減') + '</b>，已連續 <b>' + run + '</b> 根' + (expanding ? '空心' : '實心') + '柱<br>' +
-      'DIF ' + (dif > dea ? '>' : '<') + ' DEA（' + (bullMom ? '多頭動能領先' : '空頭動能領先') + '）' + relTxt;
+    if (elMacd) elMacd.innerHTML = T('mom.macd.line',
+      (dif > 0 ? '<b class="bad">' + T('mom.macd.above') + '</b>' : '<b class="good">' + T('mom.macd.below') + '</b>'),
+      (difPct >= 0 ? '+' : '') + (difPct * 100).toFixed(2),
+      (hist >= 0 ? '<b class="bad">' + T('mom.macd.red') + '</b>' : '<b class="good">' + T('mom.macd.green') + '</b>'),
+      (expanding ? T('mom.macd.expand') : T('mom.macd.shrink')), run,
+      (expanding ? T('mom.macd.hollow') : T('mom.macd.solid')),
+      (dif > dea ? '>' : '<'), (bullMom ? T('mom.macd.bullLead') : T('mom.macd.bearLead')), relTxt);
 
     var lastMd = null, lastCd = null, e2;
     for (var a = 0; a < ind.mdiv.length; a++) { e2 = ind.mdiv[a]; if (e2.i <= idx && (!lastMd || e2.i > lastMd.i)) lastMd = e2; }
@@ -3506,11 +3782,11 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var parts = [];
     if (lastMd) {
       var col = lastMd.d === -1 ? '#E879F9' : '#2DD4BF';
-      parts.push('動能<b style="color:' + col + '">' + (lastMd.d === -1 ? '頂背' : '底背') + '·' + esc(lastMd.t) + '</b>（' + (idx - lastMd.i) + ' 根前）');
+      parts.push(T('mom.div.mom', col, (lastMd.d === -1 ? T('cv.topDiv') : T('cv.botDiv')), esc(mdivLabel(lastMd.t)), (idx - lastMd.i)));
     }
-    if (lastCd) parts.push('纏論<b style="color:#A3E635">' + (lastCd.d === 1 ? '底背馳' : '頂背馳') + '</b>' + (lastCd.r != null ? '（面積比 ' + lastCd.r + '）' : '') + '（' + (idx - lastCd.i) + ' 根前）');
+    if (lastCd) parts.push(T('mom.div.cd', cdivLabel(lastCd.d), (lastCd.r != null ? T('mom.div.area', lastCd.r) : ''), (idx - lastCd.i)));
     var elDiv = $('mom-div');
-    if (elDiv) elDiv.innerHTML = parts.length ? ('畫面最近：<br>' + parts.join('<br>')) : '此前沒有動能背離／纏論背馳訊號';
+    if (elDiv) elDiv.innerHTML = parts.length ? T('mom.div.recent', parts.join('<br>')) : T('mom.div.none');
   }
 
   // -------------------------------------------------------------- order-flow
@@ -3529,7 +3805,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   }
 
   function computeVerdict(S, bs, fl) { S = S || ACTIVE;
-    if (!bs || bs.imbalance == null || !fl || !fl.n) return E.naVerdict('盤口或成交資料不完整，本輪不評分（等待 REST／WS 補齊）');
+    if (!bs || bs.imbalance == null || !fl || !fl.n) return E.naVerdict(T('reason.naIncomplete'));
     var tot = fl.buyUsd + fl.sellUsd;
     var dr = tot > 0 ? (fl.buyUsd - fl.sellUsd) / tot : null;
     var bb = 0, bsell = 0;
@@ -3543,10 +3819,10 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var cls = 'of-verdict v-' + tone + (((tone === 'buy' || tone === 'sell') && !v.strong) ? ' normal' : '');
     var scoreHtml = (v.score == null) ? '—' : '<b>' + (v.score > 0 ? '+' : '') + v.score + '</b> / ' + (v.max || 5);
     var c = '<div class="' + cls + '">';
-    c += '<div class="of-v-top"><div class="of-v-label">' + esc(v.label || '—') + '</div><div class="of-v-score">' + scoreHtml + '</div></div>';
-    c += '<div class="of-v-reason">' + esc(v.reason || '') + '</div>';
-    c += '<div class="of-v-meta"><span>' + esc(timeLabel || '即時') + ' ' + esc(timeStr) + ' 台北</span>';
-    if (v.crowding) c += '<span class="of-v-crowd">資金費率 ' + (v.fundingPct > 0 ? '+' : '') + Number(v.fundingPct).toFixed(4) + '%・' + esc(v.crowding) + '</span>';
+    c += '<div class="of-v-top"><div class="of-v-label">' + esc(v.label ? verdictLabel(v) : '—') + '</div><div class="of-v-score">' + scoreHtml + '</div></div>';
+    c += '<div class="of-v-reason">' + esc(verdictReason(v)) + '</div>';
+    c += '<div class="of-v-meta"><span>' + esc(T('of.metaTime', timeLabel || T('of.liveTime'), timeStr)) + '</span>';
+    if (v.crowding) c += '<span class="of-v-crowd">' + esc(T('of.fundCrowd', (v.fundingPct > 0 ? '+' : ''), Number(v.fundingPct).toFixed(4), crowdLabel(v.crowding))) + '</span>';
     c += '</div></div>';
     return c;
   }
@@ -3562,24 +3838,24 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   function renderSnapOF(S, snapOF) { S = S || ACTIVE;
     var host = $('of-body'), tag = $('of-tag');
     if (!host) return;
-    var OF = snapOF.of, d = snapOF.d, v = d.verdict || E.naVerdict('無買賣結論');
+    var OF = snapOF.of, d = snapOF.d, v = d.verdict || E.naVerdict(T('of.noConclusion'));
     var cfg = symCfg(S);
     var cc = d.ctCcy || cfg.id;
     var cv = d.ctVal || 1;
     var hm = OF.snapshot_hm || '—';
     var tpe = OF.snapshot_tpe || '—';
-    if (tag) tag.textContent = cfg.inst + '・預載快照 ' + hm;
-    var why = (S.rest.status === 'error') ? '即時連線失敗，暫以此快照顯示' : '即時 REST 連線成功後自動取代';
-    var h = '<div class="of-snap">預載訂單流快照 · ' + esc(tpe) + ' 台北 · 非即時（' + why + '）</div>';
-    h += verdictCardHtml(v, hm, '快照');
+    if (tag) tag.textContent = T('of.tagPreload', cfg.inst, hm);
+    var why = (S.rest.status === 'error') ? T('of.snapWhyErr') : T('of.snapWhyOk');
+    var h = '<div class="of-snap">' + esc(T('of.snapBadge', tpe, why)) + '</div>';
+    h += verdictCardHtml(v, hm, T('of.snapTime'));
     var px = (d.livePrice != null) ? d.livePrice : d.last;
     var chg = (d.chg24hPct != null) ? Number(d.chg24hPct) : null;
-    h += '<div class="of-sect first"><div class="of-k">快照價 ' + esc(hm) + ' 台北</div>';
+    h += '<div class="of-sect first"><div class="of-k">' + esc(T('of.snapPrice', hm)) + '</div>';
     h += '<div class="of-big">' + fmtPrice(px, S) + (chg != null && isFinite(chg) ? ' <span style="font-size:12px" class="' + (chg >= 0 ? 'good' : 'bad') + '">' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '% 24h</span>' : '') + '</div>';
     var bk = d.book;
     if (bk && bk.bidPx != null) {
-      h += '<div class="of-kv" style="margin-top:5px"><div>買一／賣一</div><div>' + fmtPrice(bk.bidPx, S) + ' / ' + fmtPrice(bk.askPx, S) + '</div>';
-      h += '<div>價差</div><div>' + Number(bk.spread).toLocaleString('en-US', { maximumSignificantDigits: 3 }) + '（' + (bk.spreadBps != null ? Number(bk.spreadBps).toFixed(3) : '—') + ' bps）</div></div>';
+      h += '<div class="of-kv" style="margin-top:5px"><div>' + esc(T('of.bidAsk')) + '</div><div>' + fmtPrice(bk.bidPx, S) + ' / ' + fmtPrice(bk.askPx, S) + '</div>';
+      h += '<div>' + esc(T('of.spread')) + '</div><div>' + Number(bk.spread).toLocaleString('en-US', { maximumSignificantDigits: 3 }) + '（' + (bk.spreadBps != null ? Number(bk.spreadBps).toFixed(3) : '—') + ' bps）</div></div>';
     }
     h += '</div>';
     if (bk && bk.bids && bk.asks) {
@@ -3588,13 +3864,13 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       var bs = E.bookStats({ bids: bids, asks: asks });
       if (bs) {
         var imb = bs.imbalance, bShare = bs.bidCoin / (bs.bidCoin + bs.askCoin) * 100;
-        h += '<div class="of-sect"><div class="of-k">前 ' + bs.levels + ' 檔掛單失衡比 (bid−ask)/(bid+ask)</div>';
+        h += '<div class="of-sect"><div class="of-k">' + esc(T('of.imbTitle', bs.levels)) + '</div>';
         h += '<div class="of-big ' + (imb >= 0 ? 'good' : 'bad') + '">' + (imb >= 0 ? '+' : '') + (imb * 100).toFixed(2) + '%</div>';
         h += '<div class="bar"><i class="b" style="width:' + bShare.toFixed(1) + '%"></i><i class="a" style="width:' + (100 - bShare).toFixed(1) + '%"></i></div>';
-        h += '<div class="bar-txt"><span>買盤 ' + fmtAmt(bs.bidCoin) + ' ' + cc + '</span><span>賣盤 ' + fmtAmt(bs.askCoin) + ' ' + cc + '</span></div>';
-        h += '<div class="side-sub" style="margin-top:2px">名義金額：買 ' + fmtUsd(bs.bidUsd) + '／賣 ' + fmtUsd(bs.askUsd) + '（前 ' + bs.levels + ' 檔）</div>';
-        h += '<div class="side-sub">' + (imb >= 0 ? '買盤較厚（下方掛單較多）' : '賣盤較厚（上方掛單較多）') + '・快照盤口（非即時）</div></div>';
-        h += '<div class="of-sect"><div class="of-k">盤口深度（前 ' + bs.levels + ' 檔・量以 ' + cc + ' 計）</div><table class="depth"><thead><tr><th class="num">買量</th><th class="num">買價</th><th class="num">賣價</th><th class="num">賣量</th></tr></thead><tbody>';
+        h += '<div class="bar-txt"><span>' + esc(T('of.bidSide', fmtAmt(bs.bidCoin), cc)) + '</span><span>' + esc(T('of.askSide', fmtAmt(bs.askCoin), cc)) + '</span></div>';
+        h += '<div class="side-sub" style="margin-top:2px">' + esc(T('of.notional', fmtUsd(bs.bidUsd), fmtUsd(bs.askUsd), bs.levels)) + '</div>';
+        h += '<div class="side-sub">' + esc((imb >= 0 ? T('of.thickerBid') : T('of.thickerAsk')) + T('of.snapBook')) + '</div></div>';
+        h += '<div class="of-sect"><div class="of-k">' + esc(T('of.depthTitle', bs.levels, cc)) + '</div><table class="depth"><thead><tr><th class="num">' + esc(T('of.thBidSz')) + '</th><th class="num">' + esc(T('of.thBidPx')) + '</th><th class="num">' + esc(T('of.thAskPx')) + '</th><th class="num">' + esc(T('of.thAskSz')) + '</th></tr></thead><tbody>';
         var nL = Math.max(bs.bids.length, bs.asks.length);
         for (var i = 0; i < nL; i++) {
           var bb = bs.bids[i], aa = bs.asks[i];
@@ -3606,42 +3882,42 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var fl = d.flow;
     if (fl && fl.n) {
       var buyShare = (fl.buyRatioVol || 0) * 100;
-      h += '<div class="of-sect"><div class="of-k">近 ' + fl.n + ' 筆逐筆成交（主動買 vs 主動賣・快照）</div>';
+      h += '<div class="of-sect"><div class="of-k">' + esc(T('of.tradesTitleSnap', fl.n)) + '</div>';
       h += '<div class="of-big ' + (fl.netUsd >= 0 ? 'good' : 'bad') + '">Net Delta ' + E.fmtUsdSigned(fl.netUsd) + '</div>';
       h += '<div class="bar"><i class="b" style="width:' + buyShare.toFixed(1) + '%"></i><i class="a" style="width:' + (100 - buyShare).toFixed(1) + '%"></i></div>';
-      h += '<div class="bar-txt"><span>主動買 ' + fmtUsd(fl.buyUsd) + '（' + buyShare.toFixed(1) + '%）</span><span>主動賣 ' + fmtUsd(fl.sellUsd) + '</span></div>';
+      h += '<div class="bar-txt"><span>' + esc(T('of.barTxtBuy', fmtUsd(fl.buyUsd), buyShare.toFixed(1))) + '</span><span>' + esc(T('of.barTxtSell', fmtUsd(fl.sellUsd))) + '</span></div>';
       h += '<div class="of-kv" style="margin-top:5px">';
-      h += '<div>主動買量</div><div class="good">' + fmtAmt(fl.buyCoin) + ' ' + cc + '</div>';
-      h += '<div>主動賣量</div><div class="bad">' + fmtAmt(fl.sellCoin) + ' ' + cc + '</div>';
+      h += '<div>' + esc(T('of.actBuyVol')) + '</div><div class="good">' + fmtAmt(fl.buyCoin) + ' ' + cc + '</div>';
+      h += '<div>' + esc(T('of.actSellVol')) + '</div><div class="bad">' + fmtAmt(fl.sellCoin) + ' ' + cc + '</div>';
       h += '<div>Net Delta</div><div class="' + (fl.netCoin >= 0 ? 'good' : 'bad') + '">' + (fl.netCoin >= 0 ? '+' : '') + fmtAmt(fl.netCoin) + ' ' + cc + '</div>';
-      h += '<div>買方占比</div><div>' + ((fl.buyRatioVol || 0) * 100).toFixed(1) + '%（量）／' + ((fl.buyRatioCnt || 0) * 100).toFixed(1) + '%（筆數）</div>';
-      h += '<div>成交區間</div><div>' + (fl.from ? esc(fl.from) + '–' + esc(fl.to) : '—') + (fl.spanSec != null ? '（約 ' + Math.round(fl.spanSec) + ' 秒）' : '') + '</div>';
+      h += '<div>' + esc(T('of.buyShare')) + '</div><div>' + esc(T('of.buyShareVal', ((fl.buyRatioVol || 0) * 100).toFixed(1), ((fl.buyRatioCnt || 0) * 100).toFixed(1))) + '</div>';
+      h += '<div>' + esc(T('of.span')) + '</div><div>' + (fl.from ? esc(fl.from) + '–' + esc(fl.to) : '—') + (fl.spanSec != null ? esc(T('of.spanApprox', Math.round(fl.spanSec))) : '') + '</div>';
       h += '</div></div>';
-      h += '<div class="of-sect"><div class="of-k">大單掃盤標記 ≥ 平均 ' + fmtAmt(fl.avgSz) + ' ×5（門檻 ' + fmtAmt(fl.bigThresh) + '）</div>';
+      h += '<div class="of-sect"><div class="of-k">' + esc(T('of.bigTitle', fmtAmt(fl.avgSz), fmtAmt(fl.bigThresh))) + '</div>';
       if (!fl.big || !fl.big.length) {
-        h += '<div class="side-sub">近 ' + fl.n + ' 筆成交中無 ≥5 倍平均量的掃盤大單。</div>';
+        h += '<div class="side-sub">' + esc(T('of.bigNone', fl.n)) + '</div>';
       } else {
         for (var bi = 0; bi < Math.min(8, fl.big.length); bi++) {
           var g = fl.big[bi];
-          h += '<div class="big-row"><span>' + esc(g.t) + ' <b class="' + (g.side === 'buy' ? 'good' : 'bad') + '">' + (g.side === 'buy' ? '主動買' : '主動賣') + '</b></span><span>' + fmtPrice(g.px, S) + '・' + fmtAmt(g.coin) + ' ' + cc + '・×' + g.mult + '</span></div>';
+          h += '<div class="big-row"><span>' + esc(g.t) + ' <b class="' + (g.side === 'buy' ? 'good' : 'bad') + '">' + esc(g.side === 'buy' ? T('of.actBuy') : T('of.actSell')) + '</b></span><span>' + fmtPrice(g.px, S) + '・' + fmtAmt(g.coin) + ' ' + cc + '・×' + g.mult + '</span></div>';
         }
-        h += '<div class="side-sub" style="margin-top:3px">共 ' + fl.bigCount + ' 筆・合計 ' + fmtUsd(fl.bigUsd) + '</div>';
+        h += '<div class="side-sub" style="margin-top:3px">' + esc(T('of.bigSum', fl.bigCount, fmtUsd(fl.bigUsd))) + '</div>';
       }
       h += '</div>';
     }
     if (cfg.kind === 'swap') {
-      h += '<div class="of-sect"><div class="of-k">永續合約資料（快照）</div><div class="of-kv">';
+      h += '<div class="of-sect"><div class="of-k">' + esc(T('of.perpSnap')) + '</div><div class="of-kv">';
       if (d.funding && isFinite(Number(d.funding.ratePct))) {
-        h += '<div>資金費率</div><div class="' + (d.funding.rate >= 0 ? 'good' : 'bad') + '">' + (d.funding.ratePct >= 0 ? '+' : '') + Number(d.funding.ratePct).toFixed(4) + '%・下次 ' + esc(d.funding.nextTpe || '—') + '</div>';
+        h += '<div>' + esc(T('of.funding')) + '</div><div class="' + (d.funding.rate >= 0 ? 'good' : 'bad') + '">' + (d.funding.ratePct >= 0 ? '+' : '') + Number(d.funding.ratePct).toFixed(4) + '%・' + esc(T('of.fundNext')) + ' ' + esc(d.funding.nextTpe || '—') + '</div>';
       }
-      if (d.oi) h += '<div>未平倉 OI</div><div>' + fmtAmt(d.oi.oiCcy) + ' ' + cc + (d.oi.oiUsd ? '（' + fmtUsd(d.oi.oiUsd) + '）' : '') + '</div>';
-      if (d.mark != null && isFinite(d.mark)) h += '<div>標記價格</div><div>' + fmtPrice(d.mark, S) + '</div>';
-      if (!d.funding && !d.oi) h += '<div class="side-sub">快照未含資金費率／OI</div>';
+      if (d.oi) h += '<div>' + esc(T('of.oi')) + '</div><div>' + fmtAmt(d.oi.oiCcy) + ' ' + cc + (d.oi.oiUsd ? '（' + fmtUsd(d.oi.oiUsd) + '）' : '') + '</div>';
+      if (d.mark != null && isFinite(d.mark)) h += '<div>' + esc(T('of.mark')) + '</div><div>' + fmtPrice(d.mark, S) + '</div>';
+      if (!d.funding && !d.oi) h += '<div class="side-sub">' + esc(T('of.snapNoFund')) + '</div>';
       h += '</div></div>';
     } else {
-      h += '<div class="of-sect"><div class="of-k">合約資料</div><div class="side-sub">此品種非永續合約：無資金費率、無未平倉合約 OI、無標記價格。</div></div>';
+      h += '<div class="of-sect"><div class="of-k">' + esc(T('of.contract')) + '</div><div class="side-sub">' + esc(T('of.nonPerp')) + '</div></div>';
     }
-    h += '<div class="side-src">來源：orderflow_latest.json（scheduled 5m 訂單流監控）· 快照 ' + esc(tpe) + ' 台北 · 非即時</div>';
+    h += '<div class="side-src">' + esc(T('of.srcSnap', tpe)) + '</div>';
     host.innerHTML = h;
   }
 
@@ -3650,7 +3926,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var host = $('of-body'), tag = $('of-tag');
     if (!host) return;
     if (S.snap) {
-      if (tag) tag.textContent = 'CL=F · 快照（無即時訂單流）';
+      if (tag) tag.textContent = T('of.clTag');
       host.innerHTML = renderClOF();
       return;
     }
@@ -3658,9 +3934,9 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var snapOF = preloadOF(S);
     var liveOF = (S.book15 && S.book15.bids && S.book15.bids.length) || (S.book5 && S.book5.bids && S.book5.bids.length) || S.trades.length > 0;
     if (!liveOF && snapOF) { renderSnapOF(S, snapOF); return; }
-    if (tag) tag.textContent = cfg.inst + (cfg.kind === 'swap' ? '・永續' : '・現貨') + (S.venue && S.venue !== 'okx' ? '・' + VENUES[S.venue].label + '備援' : '');
+    if (tag) tag.textContent = cfg.inst + (cfg.kind === 'swap' ? T('of.tagPerp') : T('of.tagSpot')) + (S.venue && S.venue !== 'okx' ? T('of.tagFallback', vLabel(VENUES[S.venue])) : '');
     if (!S.bars.length) {
-      host.innerHTML = '<div class="side-sub">' + (S.rest.status === 'error' ? '連線失敗 · 重試中…（訂單流等待連線）' : '即時訂單流載入中…') + '</div>';
+      host.innerHTML = '<div class="side-sub">' + esc(S.rest.status === 'error' ? T('of.loadingRetry') : T('of.loading')) + '</div>';
       return;
     }
     var altV = (S.venue && S.venue !== 'okx') ? VENUES[S.venue] : null;
@@ -3676,27 +3952,27 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
 
     // 2) price & spread
     var px = currentPrice(S), chg = currentChgPct(S);
-    h += '<div class="of-sect first"><div class="of-k">' + (S.live ? '即時價' : '收盤價') + ' ' + (S.live && S.live.ts ? fmtHMS(S.live.ts) : nowStr) + ' 台北</div>';
+    h += '<div class="of-sect first"><div class="of-k">' + esc(T(S.live ? 'of.priceLive' : 'of.priceClose', (S.live && S.live.ts ? fmtHMS(S.live.ts) : nowStr))) + '</div>';
     h += '<div class="of-big">' + fmtPrice(px, S) + (chg != null ? ' <span style="font-size:12px" class="' + (chg >= 0 ? 'good' : 'bad') + '">' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '% 24h</span>' : '') + '</div>';
     if (bs) {
-      h += '<div class="of-kv" style="margin-top:5px"><div>買一／賣一</div><div>' + fmtPrice(bs.bidPx, S) + ' / ' + fmtPrice(bs.askPx, S) + '</div>';
-      h += '<div>價差</div><div>' + Number(bs.spread).toLocaleString('en-US', { maximumSignificantDigits: 3 }) + '（' + (bs.spreadBps != null ? bs.spreadBps.toFixed(3) : '—') + ' bps）</div></div>';
+      h += '<div class="of-kv" style="margin-top:5px"><div>' + esc(T('of.bidAsk')) + '</div><div>' + fmtPrice(bs.bidPx, S) + ' / ' + fmtPrice(bs.askPx, S) + '</div>';
+      h += '<div>' + esc(T('of.spread')) + '</div><div>' + Number(bs.spread).toLocaleString('en-US', { maximumSignificantDigits: 3 }) + '（' + (bs.spreadBps != null ? bs.spreadBps.toFixed(3) : '—') + ' bps）</div></div>';
     }
     h += '</div>';
 
     if (bs) {
       // 3) book imbalance
       var imb = bs.imbalance, bShare = bs.bidCoin / (bs.bidCoin + bs.askCoin) * 100;
-      h += '<div class="of-sect"><div class="of-k">前 ' + bs.levels + ' 檔掛單失衡比 (bid−ask)/(bid+ask)</div>';
+      h += '<div class="of-sect"><div class="of-k">' + esc(T('of.imbTitle', bs.levels)) + '</div>';
       h += '<div class="of-big ' + (imb >= 0 ? 'good' : 'bad') + '">' + (imb >= 0 ? '+' : '') + (imb * 100).toFixed(2) + '%</div>';
       h += '<div class="bar"><i class="b" style="width:' + bShare.toFixed(1) + '%"></i><i class="a" style="width:' + (100 - bShare).toFixed(1) + '%"></i></div>';
-      h += '<div class="bar-txt"><span>買盤 ' + fmtAmt(bs.bidCoin) + ' ' + cc + '</span><span>賣盤 ' + fmtAmt(bs.askCoin) + ' ' + cc + '</span></div>';
-      h += '<div class="side-sub" style="margin-top:2px">名義金額：買 ' + fmtUsd(bs.bidUsd) + '／賣 ' + fmtUsd(bs.askUsd) + '（前 ' + bs.levels + ' 檔）</div>';
-      h += '<div class="side-sub">' + (imb >= 0 ? '買盤較厚（下方掛單較多）' : '賣盤較厚（上方掛單較多）') + '・' +
-        (bk && bk.live5 ? '前 5 檔即時 WS（books5）＋ 6–15 檔每 60 秒 REST 補齊' : 'REST 15 檔快照（WS books5 等待中）') + '・更新 ' + fmtHMS((bk && bk.ts) || Date.now()) + '</div></div>';
+      h += '<div class="bar-txt"><span>' + esc(T('of.bidSide', fmtAmt(bs.bidCoin), cc)) + '</span><span>' + esc(T('of.askSide', fmtAmt(bs.askCoin), cc)) + '</span></div>';
+      h += '<div class="side-sub" style="margin-top:2px">' + esc(T('of.notional', fmtUsd(bs.bidUsd), fmtUsd(bs.askUsd), bs.levels)) + '</div>';
+      h += '<div class="side-sub">' + esc((imb >= 0 ? T('of.thickerBid') : T('of.thickerAsk'))) + '・' +
+        esc((bk && bk.live5 ? T('of.liveWs5') : T('of.rest15'))) + esc(T('of.updated', fmtHMS((bk && bk.ts) || Date.now()))) + '</div></div>';
 
       // 4) depth ladder
-      h += '<div class="of-sect"><div class="of-k">盤口深度（前 ' + bs.levels + ' 檔・量以 ' + cc + ' 計）</div><table class="depth"><thead><tr><th class="num">買量</th><th class="num">買價</th><th class="num">賣價</th><th class="num">賣量</th></tr></thead><tbody>';
+      h += '<div class="of-sect"><div class="of-k">' + esc(T('of.depthTitle', bs.levels, cc)) + '</div><table class="depth"><thead><tr><th class="num">' + esc(T('of.thBidSz')) + '</th><th class="num">' + esc(T('of.thBidPx')) + '</th><th class="num">' + esc(T('of.thAskPx')) + '</th><th class="num">' + esc(T('of.thAskSz')) + '</th></tr></thead><tbody>';
       var nL = Math.max(bs.bids.length, bs.asks.length);
       for (var i = 0; i < nL; i++) {
         var bb = bs.bids[i], aa = bs.asks[i];
@@ -3704,67 +3980,67 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       }
       h += '</tbody></table></div>';
     } else {
-      h += '<div class="of-sect"><div class="side-sub">盤口資料等待載入（REST books 15 檔）…</div></div>';
+      h += '<div class="of-sect"><div class="side-sub">' + esc(T('of.bookWait')) + '</div></div>';
     }
 
     // 5) last 120 trades
     var buyShare = (fl.buyRatioVol || 0) * 100;
-    h += '<div class="of-sect"><div class="of-k">近 ' + fl.n + ' 筆逐筆成交（主動買 vs 主動賣・滾動 120 筆）</div>';
+    h += '<div class="of-sect"><div class="of-k">' + esc(T('of.tradesTitle', fl.n)) + '</div>';
     h += '<div class="of-big ' + (fl.netUsd >= 0 ? 'good' : 'bad') + '">Net Delta ' + E.fmtUsdSigned(fl.netUsd) + '</div>';
     h += '<div class="bar"><i class="b" style="width:' + buyShare.toFixed(1) + '%"></i><i class="a" style="width:' + (100 - buyShare).toFixed(1) + '%"></i></div>';
-    h += '<div class="bar-txt"><span>主動買 ' + fmtUsd(fl.buyUsd) + '（' + buyShare.toFixed(1) + '%）</span><span>主動賣 ' + fmtUsd(fl.sellUsd) + '</span></div>';
+    h += '<div class="bar-txt"><span>' + esc(T('of.barTxtBuy', fmtUsd(fl.buyUsd), buyShare.toFixed(1))) + '</span><span>' + esc(T('of.barTxtSell', fmtUsd(fl.sellUsd))) + '</span></div>';
     h += '<div class="of-kv" style="margin-top:5px">';
-    h += '<div>主動買量</div><div class="good">' + fmtAmt(fl.buyCoin) + ' ' + cc + '</div>';
-    h += '<div>主動賣量</div><div class="bad">' + fmtAmt(fl.sellCoin) + ' ' + cc + '</div>';
+    h += '<div>' + esc(T('of.actBuyVol')) + '</div><div class="good">' + fmtAmt(fl.buyCoin) + ' ' + cc + '</div>';
+    h += '<div>' + esc(T('of.actSellVol')) + '</div><div class="bad">' + fmtAmt(fl.sellCoin) + ' ' + cc + '</div>';
     h += '<div>Net Delta</div><div class="' + (fl.netCoin >= 0 ? 'good' : 'bad') + '">' + (fl.netCoin >= 0 ? '+' : '') + fmtAmt(fl.netCoin) + ' ' + cc + '</div>';
-    h += '<div>買方占比</div><div>' + ((fl.buyRatioVol || 0) * 100).toFixed(1) + '%（量）／' + ((fl.buyRatioCnt || 0) * 100).toFixed(1) + '%（筆數）</div>';
-    h += '<div>成交區間</div><div>' + (fl.from ? fmtHMS(fl.from) + '–' + fmtHMS(fl.to) : '—') + (fl.spanSec != null ? '（約 ' + Math.round(fl.spanSec) + ' 秒）' : '') + '</div>';
+    h += '<div>' + esc(T('of.buyShare')) + '</div><div>' + esc(T('of.buyShareVal', ((fl.buyRatioVol || 0) * 100).toFixed(1), ((fl.buyRatioCnt || 0) * 100).toFixed(1))) + '</div>';
+    h += '<div>' + esc(T('of.span')) + '</div><div>' + (fl.from ? fmtHMS(fl.from) + '–' + fmtHMS(fl.to) : '—') + (fl.spanSec != null ? esc(T('of.spanApprox', Math.round(fl.spanSec))) : '') + '</div>';
     h += '</div>';
     // tape (newest 8)
     if (S.trades.length) {
       h += '<div class="tape">';
       for (var k = S.trades.length - 1; k >= Math.max(0, S.trades.length - 8); k--) {
         var t = S.trades[k], isBuy = t.side === 'buy';
-        h += '<div class="tape-row"><span class="t-t">' + fmtHMS(t.ts) + '</span><span class="t-p ' + (isBuy ? 'good' : 'bad') + '">' + fmtPrice(t.px, S) + '</span><span class="t-s">' + fmtAmt(t.sz * S.ctVal) + ' ' + cc + '</span><span class="t-d ' + (isBuy ? 'good' : 'bad') + '">' + (isBuy ? '主動買' : '主動賣') + '</span></div>';
+        h += '<div class="tape-row"><span class="t-t">' + fmtHMS(t.ts) + '</span><span class="t-p ' + (isBuy ? 'good' : 'bad') + '">' + fmtPrice(t.px, S) + '</span><span class="t-s">' + fmtAmt(t.sz * S.ctVal) + ' ' + cc + '</span><span class="t-d ' + (isBuy ? 'good' : 'bad') + '">' + esc(isBuy ? T('of.actBuy') : T('of.actSell')) + '</span></div>';
       }
       h += '</div>';
     }
     h += '</div>';
 
     // 6) big prints
-    h += '<div class="of-sect"><div class="of-k">大單掃盤標記 ≥ 平均 ' + fmtAmt(fl.avgSz) + ' ×5（門檻 ' + fmtAmt(fl.bigThresh) + '）</div>';
+    h += '<div class="of-sect"><div class="of-k">' + esc(T('of.bigTitle', fmtAmt(fl.avgSz), fmtAmt(fl.bigThresh))) + '</div>';
     if (!fl.big.length) {
-      h += '<div class="side-sub">近 ' + fl.n + ' 筆成交中無 ≥5 倍平均量的掃盤大單。</div>';
+      h += '<div class="side-sub">' + esc(T('of.bigNone', fl.n)) + '</div>';
     } else {
       for (var bi = 0; bi < Math.min(8, fl.big.length); bi++) {
         var g = fl.big[bi];
-        h += '<div class="big-row"><span>' + fmtHMS(g.ts) + ' <b class="' + (g.side === 'buy' ? 'good' : 'bad') + '">' + (g.side === 'buy' ? '主動買' : '主動賣') + '</b></span><span>' + fmtPrice(g.px, S) + '・' + fmtAmt(g.coin) + ' ' + cc + '・×' + g.mult + '</span></div>';
+        h += '<div class="big-row"><span>' + fmtHMS(g.ts) + ' <b class="' + (g.side === 'buy' ? 'good' : 'bad') + '">' + esc(g.side === 'buy' ? T('of.actBuy') : T('of.actSell')) + '</b></span><span>' + fmtPrice(g.px, S) + '・' + fmtAmt(g.coin) + ' ' + cc + '・×' + g.mult + '</span></div>';
       }
-      h += '<div class="side-sub" style="margin-top:3px">共 ' + fl.bigCount + ' 筆・合計 ' + fmtUsd(fl.bigUsd) + '</div>';
+      h += '<div class="side-sub" style="margin-top:3px">' + esc(T('of.bigSum', fl.bigCount, fmtUsd(fl.bigUsd))) + '</div>';
     }
     h += '</div>';
 
     // 7) derivatives
     if (cfg.kind === 'swap') {
-      h += '<div class="of-sect"><div class="of-k">永續合約資料（每 60 秒 REST 更新）</div><div class="of-kv">';
+      h += '<div class="of-sect"><div class="of-k">' + esc(T('of.perpLive')) + '</div><div class="of-kv">';
       if (S.funding && isFinite(S.funding.ratePct)) {
-        var fm = S.funding.nextMs ? (Math.max(0, Math.round((S.funding.nextMs - Date.now()) / 60000)) + ' 分後') : '';
-        h += '<div>資金費率</div><div class="' + (S.funding.rate >= 0 ? 'good' : 'bad') + '">' + (S.funding.ratePct >= 0 ? '+' : '') + S.funding.ratePct.toFixed(4) + '%・下次 ' + (S.funding.nextMs ? fmtHM(S.funding.nextMs) : '—') + (fm ? '（' + fm + '）' : '') + '</div>';
+        var fm = S.funding.nextMs ? T('of.fundIn', Math.max(0, Math.round((S.funding.nextMs - Date.now()) / 60000))) : '';
+        h += '<div>' + esc(T('of.funding')) + '</div><div class="' + (S.funding.rate >= 0 ? 'good' : 'bad') + '">' + (S.funding.ratePct >= 0 ? '+' : '') + S.funding.ratePct.toFixed(4) + '%・' + esc(T('of.fundNext')) + ' ' + (S.funding.nextMs ? fmtHM(S.funding.nextMs) : '—') + (fm ? '（' + esc(fm.replace(/[（）]/g, '')) + '）' : '') + '</div>';
       }
-      if (S.oi) h += '<div>未平倉 OI</div><div>' + fmtAmt(S.oi.oiCcy) + ' ' + cc + (S.oi.oiUsd ? '（' + fmtUsd(S.oi.oiUsd) + '）' : '') + '</div>';
-      if (S.mark != null && isFinite(S.mark)) h += '<div>標記價格</div><div>' + fmtPrice(S.mark, S) + '</div>';
-      if (!S.funding && !S.oi) h += '<div class="side-sub">' + (altSpot ? '備援現貨來源無資金費率／OI／標記價格' : '資金費率／OI 載入中…') + '</div>';
+      if (S.oi) h += '<div>' + esc(T('of.oi')) + '</div><div>' + fmtAmt(S.oi.oiCcy) + ' ' + cc + (S.oi.oiUsd ? '（' + fmtUsd(S.oi.oiUsd) + '）' : '') + '</div>';
+      if (S.mark != null && isFinite(S.mark)) h += '<div>' + esc(T('of.mark')) + '</div><div>' + fmtPrice(S.mark, S) + '</div>';
+      if (!S.funding && !S.oi) h += '<div class="side-sub">' + esc(altSpot ? T('of.altSpotNone') : T('of.fundOiLoading')) + '</div>';
       h += '</div></div>';
     } else {
-      h += '<div class="of-sect"><div class="of-k">合約資料</div><div class="side-sub">' + (altV ? altV.label + ' 備援現貨' : '此品種非 OKX 永續合約') + '：無資金費率、無未平倉合約 OI、無標記價格。</div></div>';
+      h += '<div class="of-sect"><div class="of-k">' + esc(T('of.contract')) + '</div><div class="side-sub">' + esc(altV ? T('of.altSpotPrefix', vLabel(altV)) : T('of.nonOkx')) + esc(T('of.nonPerp')) + '</div></div>';
     }
     var srcTxt;
     if (altV) {
-      srcTxt = '來源：' + altV.label + ' 備援 REST（' + altV.host + '：depth 15 檔・trades 100・ticker 24hr' + (cfg.kind === 'swap' && !altSpot ? '・資金費率／OI／標記價' : '') + '）＋ 每 ' + (FALLBACK_POLL_MS / 1000) + ' 秒輪詢 · 更新 ' + nowStr + ' 台北（OKX 無法連線時的備援即時源）';
+      srcTxt = T('of.srcAlt', vLabel(altV), altV.host, (cfg.kind === 'swap' && !altSpot ? T('of.srcAltDeriv') : ''), FALLBACK_POLL_MS / 1000, nowStr);
     } else {
-      srcTxt = '來源：OKX 公開 REST（books15・trades100・funding・OI・mark）＋ WebSocket（tickers・trades・books5）· 更新 ' + nowStr + ' 台北';
+      srcTxt = T('of.srcOkx', nowStr);
     }
-    h += '<div class="side-src">' + srcTxt + '</div>';
+    h += '<div class="side-src">' + esc(srcTxt) + '</div>';
     host.innerHTML = h;
 
     checkVerdictAlerts(S, v);
@@ -3772,28 +4048,29 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
 
   function renderClOF() {
     var snap = CLSNAP || {};
-    var h = '<div class="of-snap">CL=F 受限 CORS，無法直連即時；顯示打包快照（' + esc(snap.built_tpe || '—') + ' 台北）</div>';
-    h += verdictCardHtml({ score: null, max: 5, label: '無買賣結論', tone: 'na', strong: false, reason: 'CL=F 期貨無免費 L2 盤口源，不推算訂單流（絕不偽造即時價）', crowding: null }, fmtHM(Date.now()));
+    var S = ACTIVE;
+    var h = '<div class="of-snap">' + esc(T('of.clSnapBanner', snap.built_tpe || '—')) + '</div>';
+    h += verdictCardHtml({ score: null, max: 5, verdict: 'NA', label: T('of.noConclusion'), tone: 'na', strong: false, reason: T('reason.naCl'), crowding: null }, fmtHM(Date.now()));
     var d1 = snap.tfs && snap.tfs['1D'], h1 = snap.tfs && snap.tfs['1H'];
-    h += '<div class="of-sect"><div class="of-k">打包快照基本資訊（非訂單流）</div><div class="of-kv">';
+    h += '<div class="of-sect"><div class="of-k">' + esc(T('of.clBasic')) + '</div><div class="of-kv">';
     if (h1 && h1.length) {
       var a = h1[h1.length - 1], b = h1[h1.length - 2];
       var chg = b ? (a[4] - b[4]) : null;
-      h += '<div>1H 收盤</div><div>' + fmtPrice(a[4], S) + (chg != null ? ' <span class="' + (chg >= 0 ? 'good' : 'bad') + '">' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '（' + (chg / b[4] * 100).toFixed(2) + '%）</span>' : '') + '</div>';
-      h += '<div>1H K 線</div><div>' + fmtFullUTC(a[0]) + '・量 ' + fmtAmt(a[5]) + '</div>';
+      h += '<div>' + esc(T('of.clClose1h')) + '</div><div>' + fmtPrice(a[4], S) + (chg != null ? ' <span class="' + (chg >= 0 ? 'good' : 'bad') + '">' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '（' + (chg / b[4] * 100).toFixed(2) + '%）</span>' : '') + '</div>';
+      h += '<div>' + esc(T('of.clBar1h')) + '</div><div>' + fmtFullUTC(a[0]) + esc(T('of.clVol', fmtAmt(a[5]))) + '</div>';
     }
     if (d1 && d1.length >= 2) {
       var la = d1[d1.length - 1], lb = d1[d1.length - 2];
-      h += '<div>日線收盤</div><div>' + fmtPrice(la[4], S) + '（' + fmtDayUTC(la[0]) + '）</div>';
-      h += '<div>日線漲跌</div><div>' + (la[4] >= lb[4] ? '<span class="good">' : '<span class="bad">') + (la[4] >= lb[4] ? '+' : '') + (la[4] - lb[4]).toFixed(2) + '（' + ((la[4] / lb[4] - 1) * 100).toFixed(2) + '%）</span></div>';
+      h += '<div>' + esc(T('of.clDailyClose')) + '</div><div>' + fmtPrice(la[4], S) + '（' + fmtDayUTC(la[0]) + '）</div>';
+      h += '<div>' + esc(T('of.clDailyChg')) + '</div><div>' + (la[4] >= lb[4] ? '<span class="good">' : '<span class="bad">') + (la[4] >= lb[4] ? '+' : '') + (la[4] - lb[4]).toFixed(2) + '（' + ((la[4] / lb[4] - 1) * 100).toFixed(2) + '%）</span></div>';
     }
     h += '</div></div>';
-    h += '<div class="side-src">來源：dashboard_harmonic kline_data.js 的 CL=F 打包快照（Yahoo Finance）· 快照 ' + esc(snap.built_tpe || '—') + ' 台北</div>';
+    h += '<div class="side-src">' + esc(T('of.clSrc', snap.built_tpe || '—')) + '</div>';
     return h;
   }
 
   // ====================================================== DESKTOP NOTIFY (桌面通知)
-  var FALLBACK_NOTE = '本瀏覽器需用 http://localhost 才能跳系統彈窗，改用音效＋標題閃爍提醒';
+  function fallbackNote() { return T('notify.fallback'); }
   var audioCtx = null, titleTimer = null;
 
   function notifySupported() {
@@ -3817,12 +4094,12 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (btn) {
       btn.classList.toggle('active', !!S.notify.on);
       btn.classList.toggle('notify-on', !!S.notify.on);
-      btn.textContent = !S.notify.on ? '🔔 桌面通知：關' :
-        (S.notify.mode === 'system' ? '🔔 桌面通知：開（系統彈窗＋音效）' : '🔔 桌面通知：開（音效＋標題閃爍）');
+      btn.textContent = !S.notify.on ? T('btn.notify.off') :
+        (S.notify.mode === 'system' ? T('btn.notify.onSystem') : T('btn.notify.onFallback'));
     }
     if (snd) {
       snd.classList.toggle('active', !!S.notify.sound);
-      snd.textContent = '🔊 音效提示：' + (S.notify.sound ? '開' : '關');
+      snd.textContent = S.notify.sound ? T('btn.sound.on') : T('btn.sound.off');
     }
     if (cd && String(cd.value) !== String(S.notify.cooldownSec)) cd.value = String(S.notify.cooldownSec);
   }
@@ -3854,16 +4131,16 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
 
   function stopTitleFlash() {
     if (titleTimer) { clearInterval(titleTimer); titleTimer = null; }
-    try { document.title = DOC_TITLE; } catch (e) {}
+    try { document.title = docTitle(); } catch (e) {}
   }
   function flashTitle(msg) {
     if (titleTimer) clearInterval(titleTimer);
     var n = 0, on = true;
-    try { document.title = msg + ' · ' + DOC_TITLE; } catch (e) {}
+    try { document.title = msg + ' · ' + docTitle(); } catch (e) {}
     titleTimer = setInterval(function () {
       n++;
       on = !on;
-      try { document.title = on ? (msg + ' · ' + DOC_TITLE) : DOC_TITLE; } catch (e) {}
+      try { document.title = on ? (msg + ' · ' + docTitle()) : docTitle(); } catch (e) {}
       if (n >= 80) stopTitleFlash();
     }, 900);
   }
@@ -3876,7 +4153,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     try { if (o.flash) flashTitle(o.flash); } catch (e) {}
     if (S.notify.perm === 'granted') {
       try {
-        var n = new Notification(o.title || '看盤台提醒', { body: o.body || '', tag: o.tag || ('cockpit-' + (o.kind || 'alert')) });
+        var n = new Notification(o.title || T('notify.titleDefault'), { body: o.body || '', tag: o.tag || ('cockpit-' + (o.kind || 'alert')) });
         sysOk = true;
         try { n.onclick = function () { try { window.focus(); } catch (e) {} try { n.close(); } catch (e) {} }; } catch (e) {}
       } catch (e) {
@@ -3884,7 +4161,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
         sysOk = false;
         if (S.notify.mode === 'system') {
           S.notify.mode = 'fallback';
-          setNotifyNote(FALLBACK_NOTE + '（系統通知建立失敗：' + ((e && e.message) || e) + '）', 'warn');
+          setNotifyNote(fallbackNote() + T('notify.ctorFail', ((e && e.message) || e)), 'warn');
           updateNotifyUI();
         }
       }
@@ -3909,9 +4186,9 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     updateNotifyUI();
     if (!notifySupported()) {
       S.notify.mode = 'fallback'; S.notify.perm = 'unsupported';
-      setNotifyNote(FALLBACK_NOTE + '（此瀏覽器環境沒有 Notification API；已改用音效＋標題閃爍）', 'warn', 'note');
+      setNotifyNote(fallbackNote() + T('notify.unsupported'), 'warn', 'note');
       updateNotifyUI();
-      fireAlert({ kind: 'test', title: '【看盤台提醒】桌面通知已啟用', body: S.sym + ' ' + S.tf + '：' + FALLBACK_NOTE, flash: '【提醒已開】' + S.sym + ' ' + S.tf });
+      fireAlert({ kind: 'test', title: T('notify.testTitle'), body: T('notify.bodyFallback', S.sym, S.tf, fallbackNote()), flash: T('notify.testFlash', S.sym, S.tf) });
       return Promise.resolve({ on: true, mode: 'fallback' });
     }
     return new Promise(function (resolve) {
@@ -3922,12 +4199,12 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
         try {
           if (perm === 'granted') {
             S.notify.perm = 'granted'; S.notify.mode = 'system';
-            setNotifyNote('系統桌面通知已授權：強偏買賣（|分數|≥4）／結論翻轉／新確認諧波・纏論 1B–3S 訊號 → 系統通知＋音效＋標題閃爍（冷卻 ' + S.notify.cooldownSec + ' 秒；訊號每個只提醒一次）。', 'ok', 'note');
-            fireAlert({ kind: 'test', title: '【看盤台提醒】桌面通知已啟用', body: S.sym + ' ' + S.tf + '：強偏買賣／結論翻轉／新確認訊號將即時提醒', flash: '【提醒已開】' + S.sym + ' ' + S.tf });
+            setNotifyNote(T('notify.grantedNote', S.notify.cooldownSec), 'ok', 'note');
+            fireAlert({ kind: 'test', title: T('notify.testTitle'), body: T('notify.testBodyShort', S.sym, S.tf), flash: T('notify.testFlash', S.sym, S.tf) });
           } else {
             S.notify.perm = perm || 'denied'; S.notify.mode = 'fallback';
-            setNotifyNote(FALLBACK_NOTE + '（Notification 權限：' + S.notify.perm + '）', 'warn', 'note');
-            fireAlert({ kind: 'test', title: '【看盤台提醒】桌面通知已啟用', body: S.sym + ' ' + S.tf + '：' + FALLBACK_NOTE, flash: '【提醒已開】' + S.sym + ' ' + S.tf });
+            setNotifyNote(fallbackNote() + T('notify.permNote', S.notify.perm), 'warn', 'note');
+            fireAlert({ kind: 'test', title: T('notify.testTitle'), body: T('notify.bodyFallback', S.sym, S.tf, fallbackNote()), flash: T('notify.testFlash', S.sym, S.tf) });
           }
           updateNotifyUI();
           resolve({ on: true, mode: S.notify.mode });
@@ -3968,10 +4245,10 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var px = currentPrice(S), chg = currentChgPct(S);
     var pxTxt = px != null ? fmtPrice(px, S) : '—';
     var head, kind = v.tone;
-    if (strong) head = '【' + v.label + '】' + S.sym + ' ' + S.tf + ' ' + (v.score > 0 ? '+' : '') + v.score + '/5';
-    else head = '【結論翻轉 ' + prevLabel + ' → ' + v.label + '】' + S.sym + ' ' + S.tf;
-    var body = symCfg(S).name + ' ' + pxTxt + (chg != null ? '（' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '% 24h）' : '') + ' · ' + v.reason +
-      (v.crowding ? ' · 資金費率 ' + (v.fundingPct > 0 ? '+' : '') + Number(v.fundingPct).toFixed(4) + '% ' + v.crowding : '');
+    if (strong) head = T('alert.strong', verdictLabel(v), S.sym, S.tf, (v.score > 0 ? '+' : '') + v.score);
+    else head = T('alert.flip', verdictByLabel(prevLabel), verdictLabel(v), S.sym, S.tf);
+    var body = T('alert.body', symName(symCfg(S)), pxTxt, (chg != null ? T('alert.chg24', (chg >= 0 ? '+' : ''), chg.toFixed(2)) : ''), verdictReason(v),
+      (v.crowding ? T('alert.fundCrowd', (v.fundingPct > 0 ? '+' : ''), Number(v.fundingPct).toFixed(4), crowdLabel(v.crowding)) : ''));
     fireAlert({ kind: kind, title: head, body: body, flash: head, alertLine: head + ' — ' + body });
   }
 
@@ -4018,16 +4295,16 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var parts = [], flash = null, kind = 'signal';
     newH.forEach(function (o) {
       var h = o.h, isLong = h.d === 1;
-      parts.push('諧波 ' + h.p + ' ' + (isLong ? '▲多' : '▼空') + '（確認 ' + fmtDateUTC(S.bars[h.cf][0]) + ' UTC・D ' + fmtPrice(h.dv, S) + '・SL ' + fmtPrice(h.sl, S) + '・TP ' + fmtPrice(h.tp, S) + '）');
-      if (!flash) { flash = '【諧波 ' + h.p + ' ' + (isLong ? '多' : '空') + '】' + S.sym + ' ' + S.tf; kind = isLong ? 'buy' : 'sell'; }
+      parts.push(T('alert.harmPart', h.p, (isLong ? T('alert.more') : T('alert.short')), fmtDateUTC(S.bars[h.cf][0]), fmtPrice(h.dv, S), fmtPrice(h.sl, S), fmtPrice(h.tp, S)));
+      if (!flash) { flash = T('alert.harmFlash', h.p, (isLong ? T('mom.long') : T('mom.short')), S.sym, S.tf); kind = isLong ? 'buy' : 'sell'; }
     });
     newB.forEach(function (o) {
       var b = o.b, isBuy = b.d === 1;
-      parts.push('纏論 ' + b.k + '（' + (isBuy ? '買點' : '賣點') + '・確認 ' + fmtDateUTC(S.bars[b.i][0]) + ' UTC・' + fmtPrice(b.v, S) + '）');
-      if (!flash) { flash = '【纏論 ' + b.k + '】' + S.sym + ' ' + S.tf; kind = isBuy ? 'buy' : 'sell'; }
+      parts.push(T('alert.chanPart', b.k, (isBuy ? T('alert.buyPoint') : T('alert.sellPoint')), fmtDateUTC(S.bars[b.i][0]), fmtPrice(b.v, S)));
+      if (!flash) { flash = T('alert.chanFlash', b.k, S.sym, S.tf); kind = isBuy ? 'buy' : 'sell'; }
     });
-    var title = flash + ' 新確認訊號';
-    fireAlert({ kind: kind, title: title, body: parts.join('；'), flash: flash, alertLine: title + ' — ' + parts.join('；') });
+    var title = T('alert.newTitle', flash);
+    fireAlert({ kind: kind, title: title, body: parts.join(T('alert.partJoin')), flash: flash, alertLine: title + ' — ' + parts.join(T('alert.partJoin')) });
   }
 
   // ================================================================== CANVAS
@@ -4058,7 +4335,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       ctx.fillStyle = '#94A3B8';
       ctx.font = 'bold 14px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      var msg = S.chartMsg || '載入中…';
+      var msg = S.chartMsg || T('chart.loading');
       var lines = String(msg).split('\n');
       for (var li = 0; li < lines.length; li++) ctx.fillText(lines[li], w / 2, h / 2 - 10 + li * 22);
       return;
@@ -4218,7 +4495,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
           else { ctx.moveTo(bx, tipY); ctx.lineTo(bx - 5.5, tipY - 10); ctx.lineTo(bx + 5.5, tipY - 10); }
           ctx.closePath(); ctx.fill();
           ctx.font = 'bold 11.5px system-ui, sans-serif';
-          var tag = isLong ? ('▲多 ' + hh.p) : ('▼空 ' + hh.p);
+          var tag = isLong ? T('cv.bullTag', hh.p) : T('cv.bearTag', hh.p);
           var tw = ctx.measureText(tag).width + 12;
           var pillY = isLong ? baseY - 9 : baseY - 10;
           ctx.fillStyle = isLong ? '#16A34A' : '#DC2626';
@@ -4231,7 +4508,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
           var xStart = xOf(Math.max(leftIdx, hh.cf));
           var xEnd = Math.min(w - padR, xOf(Math.min(rightIdx, hh.cf + 12)));
           ctx.font = 'bold 10.5px system-ui, sans-serif';
-          [[hh.dv, '#60A5FA', 'D掛單'], [hh.sl, '#F87171', 'SL×1.5'], [hh.tp, '#4ADE80', 'TP 0.25R']].forEach(function (ln) {
+          [[hh.dv, '#60A5FA', T('cv.dOrder')], [hh.sl, '#F87171', 'SL×1.5'], [hh.tp, '#4ADE80', 'TP 0.25R']].forEach(function (ln) {
             if (ln[0] < minP || ln[0] > maxP) return;
             var ly = yOf(ln[0]);
             ctx.strokeStyle = ln[1]; ctx.lineWidth = 1.6;
@@ -4278,7 +4555,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
         if (ev.i < leftIdx || ev.i > rightIdx || ev.i >= n) return;
         var isTop = ev.d === -1;
         var anchorP = isTop ? bars[ev.i][2] : bars[ev.i][3];
-        drawTag((isTop ? '頂背·' : '底背·') + ev.t, xOf(ev.i), yOf(anchorP) + (isTop ? -36 : 44), isTop ? '#FF80DF' : '#FFFF33');
+        drawTag((isTop ? T('cv.topDiv') : T('cv.botDiv')) + '·' + mdivLabel(ev.t), xOf(ev.i), yOf(anchorP) + (isTop ? -36 : 44), isTop ? '#FF80DF' : '#FFFF33');
       });
     }
     // Chan divergence labels (15px bold; bright pink for 頂馳, bright yellow for 底馳)
@@ -4287,7 +4564,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
         if (cv.i < leftIdx || cv.i > rightIdx || cv.i >= n) return;
         var isBot = cv.d === 1;
         var anchorP = isBot ? bars[cv.i][3] : bars[cv.i][2];
-        drawTag(isBot ? '底馳' : '頂馳', xOf(cv.i), yOf(anchorP) + (isBot ? 68 : -60), isBot ? '#FFF700' : '#FF5EC4');
+        drawTag(isBot ? T('cv.botCdiv') : T('cv.topCdiv'), xOf(cv.i), yOf(anchorP) + (isBot ? 68 : -60), isBot ? '#FFF700' : '#FF5EC4');
       });
     }
 
@@ -4309,7 +4586,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
         ctx.font = 'bold 13px system-ui, sans-serif';
         ctx.fillStyle = '#CBD5E1';
         ctx.textAlign = 'left';
-        ctx.fillText(w < 560 ? 'MACD(12,26,9) DIF白/DEA黃' : 'MACD(12,26,9)  DIF白 / DEA黃 · 空心增強 / 實心衰減', padL + 4, macdTop + 13);
+        ctx.fillText(w < 560 ? T('cv.macdTitleNarrow') : T('cv.macdTitleWide'), padL + 4, macdTop + 13);
         var mdp = symCfg(S).dp >= 4 ? 5 : (symCfg(S).dp >= 3 ? 4 : 1);
         ctx.fillText(maxAbs.toFixed(mdp), w - padR + 6, macdTop + 13);
         ctx.fillText('0', w - padR + 6, y0 + 4);
@@ -4365,7 +4642,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
             if (k2 >= leftIdx && k2 <= rightIdx && cv.r != null) {
               ctx.font = 'bold 12.5px system-ui, sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText('面積×' + cv.r, Math.min(w - padR - 26, Math.max(padL + 30, x2)), yy2 + (ind.hist[k2] >= 0 ? -7 : 14));
+              ctx.fillText(T('cv.area', cv.r), Math.min(w - padR - 26, Math.max(padL + 30, x2)), yy2 + (ind.hist[k2] >= 0 ? -7 : 14));
             }
           });
         }
@@ -4406,7 +4683,8 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       ctx.beginPath(); ctx.moveTo(padL, ly); ctx.lineTo(w - padR, ly); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = lineCol; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'left';
-      ctx.fillText((S.live ? '即時價 ' : (S.snap ? '快照收盤 ' : (S.isPreload ? '預載快照收盤 ' : '收盤 '))) + fmtHMS(S.live && S.live.ts ? S.live.ts : Date.now()), padL + 2, ly - 4);
+      var llTs = fmtHMS(S.live && S.live.ts ? S.live.ts : Date.now());
+      ctx.fillText(S.live ? T('cv.liveLine', llTs) : (S.snap ? T('cv.snapClose', llTs) : (S.isPreload ? T('cv.preloadClose', llTs) : T('cv.close', llTs))), padL + 2, ly - 4);
       ctx.fillStyle = lineCol;
       ctx.fillRect(w - padR + 2, ly - 9, padR - 4, 18);
       ctx.fillStyle = '#0B0F17'; ctx.font = 'bold 11px system-ui, sans-serif';
@@ -4477,18 +4755,18 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       for (var md = 0; md < ind.mdiv.length; md++) {
         if (ind.mdiv[md].i === hi && S.show.mdiv) {
           var me = ind.mdiv[md], mc = me.d === -1 ? '#E879F9' : '#2DD4BF';
-          extra += '<span>動能背離：<b style="color:' + mc + '">' + (me.d === -1 ? '頂背' : '底背') + '（' + esc(me.t) + '）</b></span>';
+          extra += '<span>' + T('cv.extraMdiv', mc, (me.d === -1 ? T('cv.topDiv') : T('cv.botDiv')), esc(mdivLabel(me.t))) + '</span>';
         }
       }
       for (var cdv = 0; cdv < ind.cdiv.length; cdv++) {
         if (ind.cdiv[cdv].i === hi && S.show.cdiv) {
           var ce = ind.cdiv[cdv];
-          extra += '<span>纏論背馳：<b style="color:#A3E635">' + (ce.d === 1 ? '底背馳' : '頂背馳') + '</b>' + (ce.r != null ? '（面積比 ' + ce.r + '）' : '') + '</span>';
+          extra += '<span>' + T('cv.extraCdiv', cdivLabel(ce.d), (ce.r != null ? T('mom.div.area', ce.r) : '')) + '</span>';
         }
       }
       var bsps = [];
-      ind.bsp.forEach(function (bb) { if (bb.i === hi && S.show.bsp) bsps.push(bb.k + (bb.d === 1 ? '買' : '賣')); });
-      if (bsps.length) extra += '<span>纏論：<b>' + bsps.join('・') + '</b></span>';
+      ind.bsp.forEach(function (bb) { if (bb.i === hi && S.show.bsp) bsps.push(bb.k + (bb.d === 1 ? T('cv.buy') : T('cv.sell'))); });
+      if (bsps.length) extra += '<span>' + T('cv.extraBsp', bsps.join(T('cv.listJoin'))) + '</span>';
       var ohlc = (S === ACTIVE) ? $('ohlc-bar') : null;
       if (ohlc) ohlc.innerHTML = '<span><b>' + S.sym + ' ' + S.tf + '</b></span><span>' + fmtFullUTC(hb[0]) + '</span>' +
         '<span>O <b>' + fmtPrice(hb[1], S) + '</b> H <b>' + fmtPrice(hb[2], S) + '</b> L <b>' + fmtPrice(hb[3], S) + '</b> C <b class="' + (hb[4] >= hb[1] ? 'good' : 'bad') + '">' + fmtPrice(hb[4], S) + '</b> (' + (chgP >= 0 ? '+' : '') + chgP.toFixed(2) + '%)</span>' +
@@ -4496,10 +4774,10 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     } else {
       var lb2 = bars[rightIdx];
       var ohlc2 = (S === ACTIVE) ? $('ohlc-bar') : null;
-      if (ohlc2) ohlc2.innerHTML = '<span><b>' + S.sym + ' ' + S.tf + '</b></span><span>' + (S.snap ? '快照 K 線' : (S.isPreload ? '預載快照 K 線（非即時）' : (bars.length > 1 && lb2 === bars[n - 1] ? '即時未收盤 K 線' : '最新可見'))) + '：' + fmtFullUTC(lb2[0]) + '</span>' +
+      if (ohlc2) ohlc2.innerHTML = '<span><b>' + S.sym + ' ' + S.tf + '</b></span><span>' + T('cv.ohlcAt', (S.snap ? T('cv.barSnap') : (S.isPreload ? T('cv.barPreload') : (bars.length > 1 && lb2 === bars[n - 1] ? T('cv.barLive') : T('cv.barLatest')))), fmtFullUTC(lb2[0])) + '</span>' +
         '<span>O <b>' + fmtPrice(lb2[1], S) + '</b> H <b>' + fmtPrice(lb2[2], S) + '</b> L <b>' + fmtPrice(lb2[3], S) + '</b> C <b class="' + (lb2[4] >= lb2[1] ? 'good' : 'bad') + '">' + fmtPrice(lb2[4], S) + '</b></span>' +
-        '<span>' + (S.live ? '即時價 <b>' + fmtPrice(S.live.last, S) + '</b>（' + fmtHMS(S.live.ts) + ' 台北）' : '') + '</span>' +
-        '<span>（滑鼠移上或拖曳查看前面 K 線與 MACD）</span>';
+        '<span>' + (S.live ? T('cv.ohlcLive', fmtPrice(S.live.last, S), fmtHMS(S.live.ts), T('tz')) : '') + '</span>' +
+        '<span>' + T('cv.hoverHint') + '</span>';
     }
 
     if (S === ACTIVE) renderMomCard(S, (hi >= leftIdx && hi <= rightIdx) ? hi : V.rightIdx);
@@ -4587,53 +4865,55 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   function renderAstro() {
     var host = $('astro-body');
     if (!host) return;
-    if (!ASTRO) { host.innerHTML = '<div class="side-sub">星曆資料未載入</div>'; return; }
+    if (!ASTRO) { host.innerHTML = '<div class="side-sub">' + esc(T('astro.noData')) + '</div>'; return; }
     var A = ASTRO, m = A.moon;
     var tag = $('astro-tag');
-    if (tag) tag.textContent = '星曆快照 ' + String(A.built_tpe || '').slice(11) + ' 台北';
+    if (tag) tag.textContent = T('astro.tag', String(A.built_tpe || '').slice(11));
     var now = Date.now();
     var live = E.moonPhaseNow(now);
     var h = '';
     // --- live computed moon block
-    h += '<div class="astro-live"><div class="of-k">現在（即時計算）· ' + fmtHM(now) + ' 台北</div>';
-    h += '<div class="moon-name">' + live.phase + ' <span class="live-illum">' + live.illumination.toFixed(1) + '%</span></div>';
-    h += '<div class="side-sub">' + (live.waxing ? '盈月（漸亮）' : '虧月（漸暗）') + '・照明度 <b>' + live.illumination.toFixed(1) + '%</b>・黃經差 <b>' + live.elongation.toFixed(1) + '°</b>・月齡 ' + live.ageDays.toFixed(1) + ' 天</div>';
+    h += '<div class="astro-live"><div class="of-k">' + esc(T('astro.now', fmtHM(now))) + '</div>';
+    h += '<div class="moon-name">' + esc(moonName(live.phase)) + ' <span class="live-illum">' + live.illumination.toFixed(1) + '%</span></div>';
+    h += '<div class="side-sub">' + T('astro.subLive', (live.waxing ? T('astro.waxing') : T('astro.waning')), live.illumination.toFixed(1), live.elongation.toFixed(1), live.ageDays.toFixed(1)) + '</div>';
     var nn = parseTpe(m.next_new && m.next_new.t), nf = parseTpe(m.next_full && m.next_full.t);
     h += '<div class="of-kv" style="margin-top:4px">';
-    if (nn) h += '<div>距下次新月</div><div>' + Math.max(0, (nn - now) / 86400000).toFixed(1) + ' 天・' + m.next_new.t.slice(5) + '</div>';
-    if (nf) h += '<div>距下次滿月</div><div>' + Math.max(0, (nf - now) / 86400000).toFixed(1) + ' 天・' + m.next_full.t.slice(5) + '</div>';
+    if (nn) h += '<div>' + esc(T('astro.nextNew')) + '</div><div>' + esc(T('astro.inDays', Math.max(0, (nn - now) / 86400000).toFixed(1), m.next_new.t.slice(5))) + '</div>';
+    if (nf) h += '<div>' + esc(T('astro.nextFull')) + '</div><div>' + esc(T('astro.inDays', Math.max(0, (nf - now) / 86400000).toFixed(1), m.next_full.t.slice(5))) + '</div>';
     h += '</div></div>';
     // --- snapshot moon block
-    h += '<div class="of-sect"><div class="of-k">星曆快照（' + String(A.built_tpe || '').slice(5) + ' 台北）</div>';
-    h += '<div class="moon-name">' + esc(m.phase) + '</div>';
-    h += '<div class="side-sub">' + (m.waxing ? '盈月（漸亮）' : '虧月（漸暗）') + '・照明度 <b>' + m.illum_pct + '%</b>・黃經差 <b>' + m.elongation + '°</b>・月齡 ' + m.age_days + ' 天</div>';
+    h += '<div class="of-sect"><div class="of-k">' + esc(T('astro.snapTitle', String(A.built_tpe || '').slice(5))) + '</div>';
+    h += '<div class="moon-name">' + esc(moonName(m.phase)) + '</div>';
+    h += '<div class="side-sub">' + T('astro.subSnap', (m.waxing ? T('astro.waxing') : T('astro.waning')), m.illum_pct, m.elongation, m.age_days) + '</div>';
     h += '<div class="of-kv" style="margin-top:6px">' +
-      '<div>距下次新月</div><div>' + m.next_new.days + ' 天・' + m.next_new.t.slice(5) + '</div>' +
-      '<div>距下次滿月</div><div>' + m.next_full.days + ' 天・' + m.next_full.t.slice(5) + '</div>' +
+      '<div>' + esc(T('astro.nextNew')) + '</div><div>' + esc(T('astro.inDays', m.next_new.days, m.next_new.t.slice(5))) + '</div>' +
+      '<div>' + esc(T('astro.nextFull')) + '</div><div>' + esc(T('astro.inDays', m.next_full.days, m.next_full.t.slice(5))) + '</div>' +
       '</div></div>';
     // --- 10 bodies
-    h += '<div class="of-sect"><div class="of-k">十大天體黃經（黃道・快照當日春分點）</div><table class="astro-tbl"><thead><tr><th>天體</th><th class="num">黃經</th><th>星座</th><th class="num">動</th></tr></thead><tbody>';
+    h += '<div class="of-sect"><div class="of-k">' + esc(T('astro.bodiesTitle')) + '</div><table class="astro-tbl"><thead><tr><th>' + esc(T('astro.thBody')) + '</th><th class="num">' + esc(T('astro.thLon')) + '</th><th>' + esc(T('astro.thSign')) + '</th><th class="num">' + esc(T('astro.thMotion')) + '</th></tr></thead><tbody>';
     (A.bodies || []).forEach(function (b) {
-      h += '<tr><td>' + esc(b.name) + '</td><td class="num">' + b.lon.toFixed(1) + '°</td><td>' + esc(String(b.sign).replace('座', '')) + ' ' + b.sign_deg.toFixed(1) + '°</td><td class="num">' + (b.retro ? '<span class="retro">R</span>' : '') + '</td></tr>';
+      var sg = astroName('sign.', b.sign);
+      if (LANG !== 'en') sg = sg.replace('座', '');
+      h += '<tr><td>' + esc(astroName('body.', b.name)) + '</td><td class="num">' + b.lon.toFixed(1) + '°</td><td>' + esc(sg) + ' ' + b.sign_deg.toFixed(1) + '°</td><td class="num">' + (b.retro ? '<span class="retro">R</span>' : '') + '</td></tr>';
     });
     h += '</tbody></table></div>';
     // --- aspects
-    h += '<div class="of-sect"><div class="of-k">當前重要相位（容許度 ≤6°・' + (A.aspects || []).length + ' 組）</div>';
-    if (!A.aspects || !A.aspects.length) h += '<div class="side-sub">目前無 6° 內的重要相位</div>';
+    h += '<div class="of-sect"><div class="of-k">' + esc(T('astro.aspTitle', (A.aspects || []).length)) + '</div>';
+    if (!A.aspects || !A.aspects.length) h += '<div class="side-sub">' + esc(T('astro.aspNone')) + '</div>';
     (A.aspects || []).forEach(function (x) {
-      h += '<div class="asp-row"><span>' + esc(x.a) + ' <b class="a-' + x.angle + '">' + esc(x.type) + '</b> ' + esc(x.b) + '</span><span class="asp-o">誤 ' + x.orb.toFixed(1) + '°｜' + (x.applying ? '入相' : '出相') + '</span></div>';
+      h += '<div class="asp-row"><span>' + esc(astroName('body.', x.a)) + ' <b class="a-' + x.angle + '">' + esc(astroName('asp.', x.type)) + '</b> ' + esc(astroName('body.', x.b)) + '</span><span class="asp-o">' + esc(T('astro.aspOrb', x.orb.toFixed(1), (x.applying ? T('astro.applying') : T('astro.separating')))) + '</span></div>';
     });
     h += '</div>';
     // --- events -14 .. +14d
     var KC = { '月相': 'moon', '順逆行': 'stat', '相位': 'asp', '換座': 'ing' };
-    h += '<div class="of-sect"><div class="of-k">前後 14 天重要天象（台北時間）</div>';
+    h += '<div class="of-sect"><div class="of-k">' + esc(T('astro.eventsTitle')) + '</div>';
     (A.events || []).forEach(function (e) {
       var past = e.ts * 1000 < now;
-      h += '<div class="ev-row' + (past ? ' past' : '') + '"><span class="ev-t">' + String(e.t).slice(5, 10) + '</span><span class="ev-k k-' + (KC[e.kind] || 'ing') + '">' + esc(e.kind) + '</span><span class="ev-x">' + esc(e.text) + '</span></div>';
+      h += '<div class="ev-row' + (past ? ' past' : '') + '"><span class="ev-t">' + String(e.t).slice(5, 10) + '</span><span class="ev-k k-' + (KC[e.kind] || 'ing') + '">' + esc(astroName('astro.kind.', e.kind)) + '</span><span class="ev-x">' + esc(astroText(e.text)) + '</span></div>';
     });
     h += '</div>';
-    h += '<div class="side-note">' + esc(A.disclaimer || '') + '</div>';
-    h += '<div class="side-src">' + esc(A.ui_note || '') + '．星曆為天文軌道計算值，非占卜解讀；快照計算於 ' + esc(A.built_tpe || '') + ' 台北。「現在」月相為精簡即時公式（平均朔望月）估算，僅供對照。</div>';
+    h += '<div class="side-note">' + esc(T('astro.disclaimer')) + '</div>';
+    h += '<div class="side-src">' + esc(T('astro.uiNote')) + esc(T('astro.note', A.built_tpe || '')) + '</div>';
     host.innerHTML = h;
   }
 
@@ -4646,13 +4926,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (t) t.textContent = pad2(tpe.getUTCHours()) + ':' + pad2(tpe.getUTCMinutes()) + ':' + pad2(tpe.getUTCSeconds());
     if (u) u.textContent = pad2(now.getUTCHours()) + ':' + pad2(now.getUTCMinutes()) + ':' + pad2(now.getUTCSeconds());
     // refresh countdown texts in status bar once per second
-    if (S.ws.status === 'reconnecting' || S.rest.status === 'error') updateConnUI(S);
-    else if (S.ws.status === 'live') {
-      var bar = $('status-bar');
-      if (bar && S.ws.lastMsg) {
-        bar.textContent = bar.textContent.replace(/最後訊息 \d+ 秒前/, '最後訊息 ' + Math.max(0, Math.round((Date.now() - S.ws.lastMsg) / 1000)) + ' 秒前');
-      }
-    }
+    if (S.ws.status === 'reconnecting' || S.rest.status === 'error' || S.ws.status === 'live') updateConnUI(S);
     // funding countdown refresh every 30s (OF panel)
     clockTickCount++;
     if (clockTickCount % 30 === 0 && S.funding) scheduleOfRender(S);
@@ -4699,6 +4973,10 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       var b = t && t.closest ? t.closest('[data-harm]') : null;
       if (b) jumpToHarm(ACTIVE, parseInt(b.getAttribute('data-harm'), 10));
     });
+    var ltw = $('btn-lang-tw'), lcn = $('btn-lang-cn'), len = $('btn-lang-en');
+    if (ltw) ltw.addEventListener('click', function () { setLang('zh-TW'); });
+    if (lcn) lcn.addEventListener('click', function () { setLang('zh-CN'); });
+    if (len) len.addEventListener('click', function () { setLang('en'); });
     var bs = $('btn-single'), bd = $('btn-dual');
     if (bs) bs.addEventListener('click', function () { applyLayout(1); });
     if (bd) bd.addEventListener('click', function () { applyLayout(2); });
@@ -4740,7 +5018,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var cd = $('notify-cd');
     if (cd) cd.addEventListener('change', function () {
       var v = parseInt(cd.value, 10);
-      if (isFinite(v) && v > 0) { NOTIFY.cooldownSec = v; if (NOTIFY.on) setNotifyNote(NOTIFY.mode === 'system' ? ('系統桌面通知已授權：冷卻時間已改為 ' + v + ' 秒。') : (FALLBACK_NOTE + '（冷卻 ' + v + ' 秒）'), NOTIFY.mode === 'system' ? 'ok' : 'warn', 'note'); }
+      if (isFinite(v) && v > 0) { NOTIFY.cooldownSec = v; if (NOTIFY.on) setNotifyNote(NOTIFY.mode === 'system' ? T('notify.cdChanged', v) : (fallbackNote() + T('notify.cdFallback', v)), NOTIFY.mode === 'system' ? 'ok' : 'warn', 'note'); }
       updateNotifyUI();
     });
     try { window.addEventListener('focus', function () { if (titleTimer) stopTitleFlash(); }); } catch (e) {}
@@ -4765,11 +5043,39 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     }
   }
 
+  // ------------------------------------------------------------ language switch
+  function updateLangUiOnly() {
+    updateLangButtons();
+    applyStaticI18n();
+  }
+
+  function setLang(code) {
+    code = normLang(code);
+    LANG = code;
+    saveLangPref(code);
+    updateLangButtons();
+    applyStaticI18n();
+    // 靜態／半動態文字
+    for (var i = 0; i < PANES.length; i++) {
+      renderPaneSelects(PANES[i]);
+      updatePaneHead(PANES[i]);
+    }
+    if (ACTIVE) ACTIVE.sigListSig = '';
+    renderSymButtons(); renderTfButtons(); updateTfNote(ACTIVE);
+    updateNotifyUI();
+    renderAstro();
+    refreshActiveUi();
+    drawAll();
+    return LANG;
+  }
+
   var initialized = false;
   function init() {
     if (initialized) return;
     initialized = true;
-    try { document.title = DOC_TITLE; } catch (e) {}
+    try { document.title = docTitle(); } catch (e) {}
+    updateLangButtons();
+    applyStaticI18n();
     ACTIVE = PANES[0]; S = ACTIVE;
     for (var i = 0; i < PANES.length; i++) {
       bindPaneDom(PANES[i]);
@@ -4810,6 +5116,11 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   }
 
   window.COCKPIT_APP = {
+    get LANG() { return LANG; },
+    get LANGS() { return LANGS; },
+    setLang: setLang,
+    t: T,
+    DICT: DICT,
     get S() { return S; },
     get ACTIVE() { return ACTIVE; },
     get PANES() { return PANES; },
