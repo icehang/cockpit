@@ -115,8 +115,6 @@ select.ctrl option { background: #131925; color: #F1F5F9; }
 .canvas-box { position: relative; width: 100%; height: clamp(460px, 64vh, 700px); background: #0E131D; border-radius: 12px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 canvas:active { cursor: grabbing; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--quiet); margin-top: 7px; line-height: 1.5; }
-.legend b { font-weight: 700; }
 .good { color: var(--good); }
 .bad { color: var(--bad); }
 .warn { color: var(--warn); }
@@ -397,16 +395,6 @@ select.pane-sel option { background: #131925; color: #F1F5F9; }
             </div>
           </section>
         </div>
-        <div class="legend">
-          <span><b style="color:#EF4444">1S/2S/3S</b> 紅・K線上方</span>
-          <span><b style="color:#FACC15">1B/2B/3B</b> 金・K線下方（二三類放大 15px）</span>
-          <span><b style="color:rgba(226,232,240,0.75)">纏論筆</b> 最細白線</span>
-          <span><b style="color:#3B82F6">EMA52</b> 粗藍 3px</span>
-          <span><b style="color:#E879F9">頂背</b>／<b style="color:#2DD4BF">底背</b> 動能背離</span>
-          <span><b style="color:#A3E635">頂馳／底馳</b> 纏論背馳</span>
-          <span>右側虛線＝即時價（WebSocket tickers.last；預載快照時為快照收盤）</span>
-        </div>
-        <div class="sub" style="margin-top:6px;font-size:11.5px;color:#64748B">操作：左右拖曳往回看已載入 K 線、滾輪縮放、十字線看 OHLC／DIF／DEA；點諧波長箭頭或下方訊號卡 → 顯示 X-A-B-C-D 與 D 掛單／SL×1.5／TP 0.25R。單圖／雙圖：雙圖時左右兩格各自獨立（品種／週期／縮放／十字線／諧波選取互不影響），點哪一格，上方品種週期工具列、報價、右欄訂單流、動能卡與訊號清單就跟哪一格（亮藍邊框＝作用中窗口）；每格上方小列也能直接選該格品種／週期。45m／90m 由 15m 聚合、3H 由 1H 聚合（開高低收量完整合併）。</div>
       </div>
 
       <div class="card" id="mom-card">
@@ -1230,7 +1218,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   };
 
   ChanEngine.prototype._onFractal = function (t, k, typ, price, priceBar) {
-    var f0 = { m: k, type: typ, price: +price, confirm_bar: t, price_bar: priceBar, tags: {} };
+    var f0 = { m: k, type: typ, price: +price, confirm_bar: t, price_bar: priceBar, tags: {}, emitted: [] };
     this.fractals.push(f0);
     var Earr = this.E;
     if (!Earr.length) { f0.idx = 0; Earr.push(f0); return; }
@@ -1238,6 +1226,18 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (last.type === typ) {
       var more = (typ === 'top') ? (price > last.price) : (price < last.price);
       if (more) {
+        // Extension of the same endpoint: the buy/sell points already emitted on `last` stay locked at
+        // their original price / price_bar (snapshotted in _emit).  Each further extreme gets its own
+        // continuation label <baseKind>y1, <baseKind>y2, ... (e.g. 2S → 2Sy1 → 2Sy2) at the new extreme.
+        if (last.emitted && last.emitted.length) {
+          if (!last.extCount) last.extCount = {};
+          for (var ei = 0; ei < last.emitted.length; ei++) {
+            var bk = last.emitted[ei];
+            var ex = (last.extCount[bk] || 0) + 1;
+            last.extCount[bk] = ex;
+            this._emit(t, bk + 'y' + ex, { price: +price, price_bar: priceBar, idx: last.idx }, null);
+          }
+        }
         last.m = k; last.price = +price; last.confirm_bar = t; last.price_bar = priceBar;
       }
       return;
@@ -1268,11 +1268,17 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   };
 
   ChanEngine.prototype._emit = function (t, kind, f, zs) {
+    // Snapshot price AND price_bar at emit time so later endpoint extensions (E[ep_idx] being
+    // overwritten in _onFractal) can no longer drag the label to a new bar / new extreme.
+    var yi = kind.indexOf('y');
+    var baseKind = yi >= 0 ? kind.slice(0, yi) : kind;
     this.bsp.push({
-      kind: kind, dir: kind.charAt(kind.length - 1) === 'S' ? -1 : 1,
-      confirm_bar: t, price: f.price, ep_idx: f.idx,
+      kind: kind, dir: baseKind.charAt(baseKind.length - 1) === 'S' ? -1 : 1,
+      confirm_bar: t, price: f.price, price_bar: f.price_bar, ep_idx: f.idx,
       zs: zs ? { ZG: zs.ZG, ZD: zs.ZD, zs_idx: this.zs.length - 1 } : null
     });
+    // Remember base kinds emitted on this endpoint (extensions 'yN' are not base kinds).
+    if (yi < 0 && f.emitted && f.emitted.indexOf(kind) < 0) f.emitted.push(kind);
   };
 
   ChanEngine.prototype._processStroke = function (t, j) {
@@ -1357,8 +1363,10 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var bsp = [], zs = [], cdiv = [];
     for (var a = 0; a < eng.bsp.length; a++) {
       var b = eng.bsp[a];
-      var pbar = Earr[b.ep_idx].price_bar;
-      bsp.push({ k: b.kind, d: b.dir, i: b.confirm_bar, pi: pbar, v: E.rnd(b.price) });
+      var ep = Earr[b.ep_idx];
+      var pbar = b.price_bar != null ? b.price_bar : ep.price_bar;
+      var pv = b.price != null ? b.price : ep.price;
+      bsp.push({ k: b.kind, d: b.dir, i: b.confirm_bar, pi: pbar, v: E.rnd(pv) });
     }
     for (var z = 0; z < eng.zs.length; z++) {
       var zz = eng.zs[z];
