@@ -412,7 +412,8 @@ table.liq-tbl td.s { color: #4ADE80; font-weight: 700; }
 .calm-cell .c-l.m1 { color: #FDE68A; font-weight: 800; }
 .calm-cell .c-l.en { font-size: 7px; }
 .calm-cell .c-m { font-size: 10px; line-height: 1.05; }
-.calm-cell .c-cpi { font-size: 7px; font-weight: 800; color: #FCA5A5; background: rgba(239,68,68,0.18); border-radius: 4px; padding: 0 2px; letter-spacing: -0.02em; max-width: 100%; white-space: nowrap; overflow: hidden; }
+.calm-cell .c-cpi { display: flex; flex-direction: column; align-items: center; line-height: 1.02; font-size: 7px; font-weight: 800; color: #FCA5A5; background: rgba(239,68,68,0.18); border-radius: 4px; padding: 0 2px; letter-spacing: -0.02em; max-width: 100%; white-space: nowrap; overflow: hidden; }
+.calm-cell .c-cpi .c-cpi-t { font-size: 7px; }
 .calm-cell.has-cpi { background: rgba(239,68,68,0.10); }
 .calm-src { margin-top: 6px; }
 .calm-detail { margin-top: 7px; border-top: 1px solid rgba(148,163,184,0.16); padding-top: 6px; }
@@ -4940,11 +4941,18 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       }
       if (LANG === 'en' && ti >= 0) lcls += ' en';
       var tip = calDayTitle(y, mo, dd);
+      var cpiBadge = '';
+      if (cpi) {
+        // narrow cells: split the badge into two lines ("CPI" / "21:30") so it never clips on mobile
+        var cb = T('calm.cpiBadge', cpi.sg);
+        var cbi = cb.indexOf(' ');
+        cpiBadge = '<span class="c-cpi">' + (cbi > 0 ? esc(cb.slice(0, cbi)) + '<span class="c-cpi-t">' + esc(cb.slice(cbi)) + '</span>' : esc(cb)) + '</span>';
+      }
       h += '<button type="button" class="' + cls + '" data-calm-day="' + ymd + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
         '<span class="c-g">' + dd + '</span>' +
         '<span class="' + lcls + '">' + esc(ltxt) + '</span>' +
         '<span class="c-m">' + (MOON_ICON[mo2.phase] || '🌙') + '</span>' +
-        (cpi ? '<span class="c-cpi">' + esc(T('calm.cpiBadge', cpi.sg)) + '</span>' : '') +
+        cpiBadge +
         '</button>';
     }
     var tail = (first + daysIn) % 7;
