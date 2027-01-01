@@ -759,6 +759,10 @@ html[data-theme="light"] #liq-canvas { box-shadow: inset 0 0 0 1px var(--line); 
     </div>
 
     <aside class="col-right" id="col-of" aria-label="即時訂單流">
+      <div class="side-card">
+        <div class="side-title"><h2 id="of-title">即時訂單流</h2><span class="side-tag" id="of-tag">—</span></div>
+        <div id="of-body"><div class="side-sub">即時訂單流載入中…</div></div>
+      </div>
       <div class="side-card" id="heat-card">
         <div class="side-title"><h2 id="heat-title">🔥 盤口熱力圖</h2><span class="side-tag" id="heat-tag">—</span></div>
         <div class="heat-tools"><span class="side-sub" id="heat-tools-note"></span><span class="heat-btns"><button type="button" class="chip mini" id="heat-refresh" title="重新抓取 400 檔深度盤口">↻ 刷新</button><button type="button" class="chip mini active" id="heat-toggle" title="收合／展開盤口熱力圖">收合</button></span></div>
@@ -768,10 +772,6 @@ html[data-theme="light"] #liq-canvas { box-shadow: inset 0 0 0 1px var(--line); 
           <div class="side-sub" id="heat-summary">—</div>
           <div class="side-src" id="heat-src"></div>
         </div>
-      </div>
-      <div class="side-card">
-        <div class="side-title"><h2 id="of-title">即時訂單流</h2><span class="side-tag" id="of-tag">—</span></div>
-        <div id="of-body"><div class="side-sub">即時訂單流載入中…</div></div>
       </div>
       <div class="side-card" id="liq-card">
         <div class="side-title"><h2 id="liq-title">⚡ 清算地圖（估算）</h2><span class="side-tag" id="liq-tag">估算模型</span></div>
