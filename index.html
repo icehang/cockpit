@@ -7097,8 +7097,14 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       }
     }
     // 2) cached (preload / fetched)
-    var c = READ.cache[key];
-    if (c) return c;
+    //    v1.11: a snapshot-derived aggregate (src 'agg') is only returned when no live / REST base exists —
+    //    if the base bar has since become live or REST-fetched, re-derive from it below (2b/2c).
+    var c = READ.cache[key], cSnapAgg = false;
+    if (c) {
+      var dvC = READ_DERIVED[tf], tfCC = TF_MAP[tf];
+      cSnapAgg = c.src === 'agg' && !!(dvC || (tfCC && tfCC.kind === 'agg'));
+      if (!cSnapAgg) return c;
+    }
     var cfg = SYM_MAP[sym], tfC = TF_MAP[tf];
     // 2b) v1.11 derived chain frames (30m/2H/3H/6H) from a live or REST base are fresher than any snapshot
     var dv0 = READ_DERIVED[tf];
@@ -7111,6 +7117,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       var recA = readFreshAgg(sym, tf, tfC.baseBar, tfC.mult, tfC.step);
       if (recA) return recA;
     }
+    if (cSnapAgg) return c;   // no fresher base → keep the cached snapshot aggregate
     // 3) embedded preload snapshot (direct or exact aggregate from its base bar)
     var pre = preloadBarsFor(sym, tf);
     if (pre && pre.length) {
