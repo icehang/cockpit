@@ -557,6 +557,9 @@ table.liq-tbl td.s { color: var(--good-text); font-weight: 700; }
 /* v1.7: first day a moon phase appears — vivid violet (distinct from normal blue #93C5FD, principal
    white #F8FAFC, solar-term green, lunar-月1/today yellow-gold and CPI red) */
 .calm-cell .c-m.first { color: #C084FC; font-weight: 800; }
+/* a soft violet chip behind the 2-char label makes the first day obvious at a glance; CJK labels only —
+   the 4-char EN abbreviations keep their width so they never overflow the narrow cell */
+.calm-cell .c-m.first:not(.en) { background: rgba(192,132,252,0.20); border-radius: 4px; padding: 0 3px; }
 .calm-cell .c-m.en { font-size: 8.5px; letter-spacing: -0.02em; }
 .calm-cell .c-cpi { display: flex; flex-direction: column; align-items: center; line-height: 1.02; font-size: 7px; font-weight: 800; color: var(--cpi-text); background: var(--cpi-bg); border-radius: 4px; padding: 0 2px; letter-spacing: -0.02em; max-width: 100%; white-space: nowrap; overflow: hidden; }
 .calm-cell .c-cpi .c-cpi-t { font-size: 7px; }
@@ -582,6 +585,7 @@ table.liq-tbl td.s { color: var(--good-text); font-weight: 700; }
 html[data-theme="light"] .calm-cell .c-m { color: var(--calm-blue); }
 html[data-theme="light"] .calm-cell .c-m.main { color: var(--bright); }
 html[data-theme="light"] .calm-cell .c-m.first { color: #7E22CE; font-weight: 800; }
+html[data-theme="light"] .calm-cell .c-m.first:not(.en) { background: rgba(126,34,206,0.12); }
 html[data-theme="light"] .chip.notify { color: #1F1300; }
 html[data-theme="light"] .draw-btn.armed { color: #1F1300; }
 html[data-theme="light"] .of-verdict { box-shadow: 0 1px 2px rgba(15,23,42,0.12); }
