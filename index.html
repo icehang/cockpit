@@ -549,6 +549,9 @@ table.liq-tbl td.s { color: var(--good-text); font-weight: 700; }
 .side-card.collapsed .heat-wrap, .side-card.collapsed #liq-canvas { display: none; }
 
 /* ---------------- month calendar (月曆 · 農曆・月相・CPI・非農・失業金) ---------------- */
+/* v1.8: the calendar title is longer now (CPI・非農・失業金 clips at 272px in two lines); keep-all breaks
+   it only at spaces / ・ — "…CPI・" / "非農・失業金" — never inside 非農 */
+#calm-title { word-break: keep-all; }
 .calm-nav { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 6px; }
 .calm-month { font-size: 14px; font-weight: 800; color: var(--bright); white-space: nowrap; }
 .calm-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
