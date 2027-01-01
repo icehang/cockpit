@@ -6333,7 +6333,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
         ctx.fillText(w < 560 ? T('cv.macdTitleNarrow') : T('cv.macdTitleWide'), padL + 4, macdTop + 13);
         var mdp = symCfg(S).dp >= 4 ? 5 : (symCfg(S).dp >= 3 ? 4 : 1);
         ctx.fillText(maxAbs.toFixed(mdp), w - padR + 6, macdTop + 13);
-        ctx.fillText('0', w - padR + 6, y0 + 4);
+        // v1.10: MACD 0 軸右側的 `0` 文字標籤已移除（老爺：「去處0週上那個0」）；水平零軸線 y0 與 B/S 圓點標記保留
         ctx.fillText((-maxAbs).toFixed(mdp), w - padR + 6, macdTop + mh - 4);
         // hollow / solid histogram + cdiv shading / connectors
         if (S.show.cdiv && ind.cdiv.length) {
