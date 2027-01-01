@@ -7081,7 +7081,10 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
       if (k.indexOf(sym + '|') !== 0) continue;
-      var tf = k.slice(sym.length + 1), tfC = TF_MAP[tf], dv = READ_DERIVED[tf];
+      var tf = k.slice(sym.length + 1), tfC = TF_MAP[tf], dv = READ_DERIVED[tf], dRec = READ.cache[k];
+      if (!dRec) continue;
+      // a frame that has its own native / REST record (e.g. native 6H) is never dropped by a base refresh
+      if (dRec.src === 'rest' || dRec.src === 'live' || dRec.src === 'cl') continue;
       if ((tfC && tfC.kind === 'agg' && tfC.baseBar === baseTf) || (dv && dv.base === baseTf)) delete READ.cache[k];
     }
   }
@@ -7741,7 +7744,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       }
       // v1.11: a snapshot-derived frame (embedded preload / aggregate of preload) is refreshed once per symbol so
       // the multi-degree readout describes the CURRENT market; if that refresh fails the snapshot stays visible.
-      if ((rec.src === 'preload' || rec.src === 'agg') && !READF.tried[sym + '|' + tf]) missing.push(tf);
+      if ((rec.src === 'preload' || rec.src === 'agg' || rec.src === 'aggrest') && !READF.tried[sym + '|' + tf]) missing.push(tf);
     }
     if (!missing.length) return;
     var wait = READF.nextAt - Date.now();
