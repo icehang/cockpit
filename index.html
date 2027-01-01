@@ -7055,13 +7055,35 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   var READ_FETCH_GAP_MS = 350;
   var READ_CACHE_MAX = 48;
   var READ = { sym: null, cache: {}, sig: '' };
-  var READF = { busy: false, failed: {}, nextAt: 0, timer: null };
+  var READF = { busy: false, failed: {}, tried: {}, nextAt: 0, timer: null };
 
   function readTrimCache() {
     var keys = Object.keys(READ.cache);
     if (keys.length <= READ_CACHE_MAX) return;
     keys.sort(function (a, b) { return (READ.cache[a].at || 0) - (READ.cache[b].at || 0); });
     for (var i = 0; i < keys.length - READ_CACHE_MAX; i++) delete READ.cache[keys[i]];
+  }
+
+  // v1.11: aggregated / derived frames must use a live or REST-fetched base frame when one exists
+  // (2b) TFS agg frames (3H/45m/90m/16H…)   (2c) READ_DERIVED frames (30m/2H/3H/6H)
+  function readFreshAgg(sym, tf, baseTf, mult, step) {
+    var bRec = readFrame(sym, baseTf);
+    if (!bRec || !bRec.bars || !bRec.bars.length) return null;
+    if (!(bRec.src === 'live' || bRec.src === 'rest')) return null;
+    var agg = E.aggregateBars(bRec.bars, mult, step, Math.floor(Date.now() / 1000));
+    if (!agg || !agg.length) return null;
+    var rec = { sym: sym, tf: tf, bars: agg, ind: E.buildIndicators(agg), src: (bRec.src === 'live' ? 'agglive' : 'aggrest'), at: Date.now() };
+    READ.cache[sym + '|' + tf] = rec; readTrimCache();
+    return rec;
+  }
+  function readDropDependents(sym, baseTf) {
+    var keys = Object.keys(READ.cache);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (k.indexOf(sym + '|') !== 0) continue;
+      var tf = k.slice(sym.length + 1), tfC = TF_MAP[tf], dv = READ_DERIVED[tf];
+      if ((tfC && tfC.kind === 'agg' && tfC.baseBar === baseTf) || (dv && dv.base === baseTf)) delete READ.cache[k];
+    }
   }
 
   function readFrame(sym, tf) {
@@ -7078,19 +7100,16 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var c = READ.cache[key];
     if (c) return c;
     var cfg = SYM_MAP[sym], tfC = TF_MAP[tf];
-    // 2b) v1.11: an aggregated TFS frame (3H/45m/16H…) whose base bar is a LIVE pane is fresher than the snapshot
+    // 2b) v1.11 derived chain frames (30m/2H/3H/6H) from a live or REST base are fresher than any snapshot
+    var dv0 = READ_DERIVED[tf];
+    if (dv0) {
+      var recD = readFreshAgg(sym, tf, dv0.base, dv0.mult, dv0.step);
+      if (recD) return recD;
+    }
+    // 2c) an aggregated TFS frame (3H/45m/16H…) whose base bar is a LIVE pane or rests on a REST frame
     if (tfC && tfC.kind === 'agg') {
-      for (var p2 = 0; p2 < PANES.length; p2++) {
-        var P2 = PANES[p2];
-        if (!P2 || P2.sym !== sym || P2.tf !== tfC.baseBar) continue;
-        if (!(P2.ind && P2.bars && P2.bars.length) || P2.isPreload || P2.snap) continue;
-        var aggL = E.aggregateBars(P2.bars, tfC.mult, tfC.step, Math.floor(Date.now() / 1000));
-        if (aggL && aggL.length) {
-          var recL = { sym: sym, tf: tf, bars: aggL, ind: E.buildIndicators(aggL), src: 'agglive', at: Date.now() };
-          READ.cache[key] = recL; readTrimCache();
-          return recL;
-        }
-      }
+      var recA = readFreshAgg(sym, tf, tfC.baseBar, tfC.mult, tfC.step);
+      if (recA) return recA;
     }
     // 3) embedded preload snapshot (direct or exact aggregate from its base bar)
     var pre = preloadBarsFor(sym, tf);
@@ -7666,7 +7685,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     var S = ACTIVE, sym = S.sym, cfg = symCfg(S);
     var title = $('read-title'), tag = $('read-tag'), sub = $('read-sub');
     if (title) title.textContent = T('read.title');
-    if (READ.sym !== sym) { READ.sym = sym; READF.failed = {}; }
+    if (READ.sym !== sym) { READ.sym = sym; READF.failed = {}; READF.tried = {}; }
     var frames = {};
     for (var i = 0; i < READ_FRAMES.length; i++) frames[READ_FRAMES[i]] = readFrame(sym, READ_FRAMES[i]);
     var fpParts = [LANG, sym, S.tf, S.snap ? 'snap' : (S.isPreload ? 'pre' : 'live'), S.venue || ''];
@@ -7708,10 +7727,14 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     if (!cfg || cfg.kind === 'snapshot') return;
     var missing = [];
     for (var i = 0; i < READ_FETCH_TFS.length; i++) {
-      var tf = READ_FETCH_TFS[i];
-      if (readFrame(sym, tf)) continue;
-      if (READF.failed[sym + '|' + tf]) continue;
-      missing.push(tf);
+      var tf = READ_FETCH_TFS[i], rec = readFrame(sym, tf);
+      if (!rec) {
+        if (!READF.failed[sym + '|' + tf]) missing.push(tf);
+        continue;
+      }
+      // v1.11: a snapshot-derived frame (embedded preload / aggregate of preload) is refreshed once per symbol so
+      // the multi-degree readout describes the CURRENT market; if that refresh fails the snapshot stays visible.
+      if ((rec.src === 'preload' || rec.src === 'agg') && !READF.tried[sym + '|' + tf]) missing.push(tf);
     }
     if (!missing.length) return;
     var wait = READF.nextAt - Date.now();
@@ -7727,6 +7750,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
       if (ok && res && res.bars && res.bars.length) {
         var bars = res.bars.length > MAX_BARS ? res.bars.slice(-MAX_BARS) : res.bars;
         READ.cache[sym + '|' + tf2] = { sym: sym, tf: tf2, bars: bars, ind: E.buildIndicators(bars), src: 'rest', at: Date.now() };
+        readDropDependents(sym, tf2);   // derived / aggregated frames re-derive from this fresh base
         if (tf2 === '4H') {
           var tf16 = TF_MAP['16H'];
           var b16 = E.aggregateBars(res.bars, tf16.mult, tf16.step, Math.floor(Date.now() / 1000));
@@ -7734,7 +7758,8 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
         }
         readTrimCache();
       } else {
-        READF.failed[sym + '|' + tf2] = true;
+        READF.tried[sym + '|' + tf2] = true;
+        if (!readFrame(sym, tf2)) READF.failed[sym + '|' + tf2] = true;
       }
       if (ACTIVE && ACTIVE.sym === sym) { READ.sig = ''; renderRead(); }
     }
