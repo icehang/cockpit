@@ -3128,6 +3128,8 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
     { id: 'AAVE', label: 'AAVE', name: 'AAVE/USDT 永續', inst: 'AAVE-USDT-SWAP', kind: 'swap', dp: 2 },
     { id: 'WLD', label: 'WLD', name: 'WLD/USDT 永續', inst: 'WLD-USDT-SWAP', kind: 'swap', dp: 4 },
     { id: 'VVV', label: 'VVV', name: 'VVV/USDT 永續', inst: 'VVV-USDT-SWAP', kind: 'swap', dp: 3 },
+    // v1.13: TAO-USDT-SWAP（OKX 永續，ctVal 0.01、tickSz 0.01 → dp 2）；零現貨原則，不用 TAO-USDT 現貨
+    { id: 'TAO', label: 'TAO', name: 'TAO/USDT 永續', inst: 'TAO-USDT-SWAP', kind: 'swap', dp: 2 },
     { id: 'NVDA', label: 'NVDA 美股', name: 'NVDA/USDT 美股永續', inst: 'NVDA-USDT-SWAP', kind: 'swap', dp: 2 },
     { id: 'AAPL', label: 'AAPL 美股', name: 'AAPL/USDT 美股永續', inst: 'AAPL-USDT-SWAP', kind: 'swap', dp: 2 },
     { id: 'GOOGL', label: 'GOOGL 美股', name: 'GOOGL/USDT 美股永續', inst: 'GOOGL-USDT-SWAP', kind: 'swap', dp: 2 },
@@ -3142,7 +3144,7 @@ window.PRELOAD_SNAPSHOT = {"built_tpe":"2026-12-31 13:15","built_utc":"2026-12-3
   SYMBOLS.forEach(function (s) { SYM_MAP[s.id] = s; });
 
   // OKX 永續合約面值（ctVal；/public/instruments 會再更新）fallback 值為 2026-12-30 實抓
-  var CTVAL_DEFAULT = { BTC: 0.01, ETH: 0.1, SOL: 1, BNB: 0.01, XRP: 100, DOGE: 1000, ZEC: 0.01, HYPE: 0.1, XAU: 0.001, LINK: 1, UNI: 1, NEAR: 10, SUI: 1, SEI: 10, AVAX: 1, AAVE: 0.1, WLD: 1, VVV: 0.1, NVDA: 1, AAPL: 1, GOOGL: 1, MSFT: 1, META: 1, TSLA: 1, MU: 1, AMD: 1, QQQ: 1 };
+  var CTVAL_DEFAULT = { BTC: 0.01, ETH: 0.1, SOL: 1, BNB: 0.01, XRP: 100, DOGE: 1000, ZEC: 0.01, HYPE: 0.1, XAU: 0.001, LINK: 1, UNI: 1, NEAR: 10, SUI: 1, SEI: 10, AVAX: 1, AAVE: 0.1, WLD: 1, VVV: 0.1, TAO: 0.01, NVDA: 1, AAPL: 1, GOOGL: 1, MSFT: 1, META: 1, TSLA: 1, MU: 1, AMD: 1, QQQ: 1 };
 
   var TFS = [
     { id: '5m', step: 300, kind: 'native', bar: '5m', tag: '83.6% 負', untested: false, note: 'OKX 原生 5m（已隱藏諧波：實測 −0.046R，費用吃毛利 179%）', title: '5m：OOS 605筆 83.6% / −0.046R（打平 87.3%，費用吃毛利 179%，已隱藏諧波）' },
